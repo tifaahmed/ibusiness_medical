@@ -570,6 +570,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::post('/admin/user/membership/{user}/{membership}/family-member', AdminFamilyMemberStoreController::class)->name('admin.user.membership.family-member.store');
         Route::put('/admin/user/membership/{user}/{membership}/family-member/{familyMember}', AdminFamilyMemberUpdateController::class)->name('admin.user.membership.family-member.update');
         Route::delete('/admin/user/membership/{user}/{membership}/family-member/{familyMember}', AdminFamilyMemberDeleteController::class)->name('admin.user.membership.family-member.destroy');
+        Route::post('/admin/user/membership/{user}/{membership}/family-member/{familyMember}/payment', \App\Http\Controllers\Admin\User\Membership\FamilyMember\Payment\AdminFamilyMemberPaymentController::class)->name('admin.user.membership.family-member.payment');
         Route::post('/admin/user/membership/{user}/{membership}/family-member/{familyMember}/approve', [AdminFamilyMemberApprovalController::class, 'approve'])->name('admin.user.membership.family-member.approve');
         Route::post('/admin/user/membership/{user}/{membership}/family-member/{familyMember}/reject', [AdminFamilyMemberApprovalController::class, 'reject'])->name('admin.user.membership.family-member.reject');
         Route::get('/admin/user/membership/{user}/{membership}/family-member/{familyMember}/id/{side}', [AdminFamilyMemberApprovalController::class, 'document'])->whereIn('side', ['front', 'back'])->name('admin.user.membership.family-member.id');

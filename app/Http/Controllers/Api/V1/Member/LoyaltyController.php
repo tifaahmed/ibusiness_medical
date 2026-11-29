@@ -33,7 +33,7 @@ class LoyaltyController extends Controller
     /** Every badge on offer, for anyone (no sign-in): the "all badges" screen of the app, also for a player who has no account yet. */
     public function badgeCatalog(): JsonResponse
     {
-        return response()->json(['success' => true, 'data' => ['badges' => $this->badges->publicCatalog(), 'speed_tiers' => $this->speedTiers(), 'points_wrong' => LoyaltyPoints::pointsWrong(), 'points_per_egp' => LoyaltyPoints::pointsPerEgp()]]);
+        return response()->json(['success' => true, 'data' => ['badges' => $this->badges->publicCatalog(), 'speed_tiers' => $this->speedTiers(), 'points_wrong' => LoyaltyPoints::pointsWrong(), 'points_per_egp' => LoyaltyPoints::pointsPerEgp(), 'plays_per_day' => LoyaltyPoints::playsPerDay()]]);
     }
 
     /**
@@ -139,11 +139,11 @@ class LoyaltyController extends Controller
         $accepted = 0;
         $duplicates = 0;
         $overLimit = 0;
-        $cap = (int) config('loyalty.quiz.plays_per_day');
+        $cap = LoyaltyPoints::playsPerDay();
         $tz = (string) config('app.timezone');
         /** @var array<string, array<string, true>> `quiz|day` => the plays already booked that day */
         $playsByDay = [];
-        /** @var array<string, int> `day` => extra plays on every section earned by sharing the referral code */
+        /** @var array<string, int> `day` => extra plays on every section earned that day */
         $bonusByDay = [];
         $touched = [];
         $newBadges = [];
@@ -155,7 +155,7 @@ class LoyaltyController extends Controller
                 $answeredAt = Carbon::parse($answer['answered_at'] ?? now())->timezone($tz);
 
                 // A section allows `plays_per_day` plays a day: answers of a further play are not booked.
-                if ($cap > 0 && ! empty($answer['quiz']) && ! empty($answer['play_id'])) {
+                if (! empty($answer['quiz']) && ! empty($answer['play_id'])) {
                     $slot = $answer['quiz'].'|'.$answeredAt->toDateString();
                     $playsByDay[$slot] ??= $this->playsBooked($member->id, $answer['quiz'], $answeredAt);
 
@@ -213,14 +213,17 @@ class LoyaltyController extends Controller
         return response()->json(['success' => true, 'data' => ['accepted' => $accepted, 'duplicates' => $duplicates, 'over_daily_limit' => $overLimit, 'new_badges' => $newBadges] + $this->summary($member)]);
     }
 
-    /** The member shared their referral code: today's plays come back on every section (capped per day by the admin). */
+    /**
+     * The member tapped share. It earns nothing unless the admin switched the share refill on (`quiz_share_refills_per_day`,
+     * default 0): the extra play comes when someone registers under the code. Kept for old app builds (409 = silent there).
+     */
     public function shared(Request $request): JsonResponse
     {
         /** @var User $member */
         $member = $request->user();
 
-        if (! \App\Support\Referrals::enabled()) {
-            return response()->json(['success' => false, 'reason' => 'disabled', 'message' => 'Referrals are off.'], 409);
+        if (! \App\Support\Referrals::enabled() || \App\Support\QuizShareRefills::perDay() === 0) {
+            return response()->json(['success' => false, 'reason' => 'disabled', 'message' => 'Sharing does not add plays.'], 409);
         }
 
         try {
@@ -231,7 +234,7 @@ class LoyaltyController extends Controller
             return response()->json(['success' => false, 'message' => 'Could not save.'], 500);
         }
 
-        return response()->json(['success' => true, 'data' => $state + ['plays_per_day' => (int) config('loyalty.quiz.plays_per_day')]]);
+        return response()->json(['success' => true, 'data' => $state + ['plays_per_day' => LoyaltyPoints::playsPerDay()]]);
     }
 
     /** @return array<string, mixed> What the points are worth in pounds, the wallet and whether converting is open. */
@@ -341,11 +344,11 @@ class LoyaltyController extends Controller
             'expiring' => \App\Support\LoyaltyExpiry::expiringSoon($member->id),
             /* Why points cannot be spent at checkout (`card_expired`), or null: the app hides the «use points» switch and says why. */
             'points_blocked' => \App\Support\PointsPayments::blockedReason($member),
-            /* Plays a day per section, and what sharing the referral code adds today (on every section). */
-            'plays_per_day' => (int) config('loyalty.quiz.plays_per_day'),
+            /* Plays a day per section, and the extra plays earned today (on every section). `share_refills_left_today` is sent only while sharing itself earns plays. */
+            'plays_per_day' => LoyaltyPoints::playsPerDay(),
             'share_bonus_plays_today' => \App\Support\QuizShareRefills::bonusFor($member->id),
-            'share_refills_left_today' => \App\Support\QuizShareRefills::sharesLeftToday($member->id),
-        ] + $this->walletSummary($member->id) + $this->badges->catalog($member->id);
+        ] + (\App\Support\QuizShareRefills::perDay() > 0 ? ['share_refills_left_today' => \App\Support\QuizShareRefills::sharesLeftToday($member->id)] : [])
+            + $this->walletSummary($member->id) + $this->badges->catalog($member->id);
     }
 
     /**

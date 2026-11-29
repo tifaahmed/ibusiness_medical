@@ -6,11 +6,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Sharing the referral code gives the member's quiz plays back: +1 play on EVERY section for that day, per refill.
- * A share cannot be verified (the phone's share sheet says nothing about whether it was sent), so the number of
- * refills a day is capped by the admin (`quiz_share_refills_per_day`, default 1, 0 = off) — that cap is what stops
- * farming. Points for the extra plays are booked normally by the quiz upload, whose daily cap is
- * `plays_per_day + refills of that day`.
+ * Extra quiz plays for a referrer: +1 play on EVERY section for that day.
+ *
+ * Earned when someone REGISTERS under the member's code (`forReferral`, once per referral, owner decision 2026-11-28).
+ * Tapping "share" earns NOTHING: `quiz_share_refills_per_day` is 0. (An admin can raise it to bring the old share
+ * refill back; a share cannot be verified, so that number is then its only cap.) Points for the extra plays are booked
+ * normally by the quiz upload, whose daily cap is `plays_per_day + refills of that day`.
  */
 final class QuizShareRefills
 {
@@ -18,7 +19,7 @@ final class QuizShareRefills
 
     public static function perDay(): int
     {
-        return max(0, (int) SiteSettings::get(self::SETTING, 1));
+        return max(0, (int) SiteSettings::get(self::SETTING, 0));
     }
 
     private static function day(?Carbon $at = null): string

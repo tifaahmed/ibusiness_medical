@@ -49,6 +49,10 @@ class Membership extends Model implements HasMedia
         'user_id',
         'company_id',
         'fee_order_id',
+        'relative_fee_type',
+        'relative_fee_plan',
+        'relative_monthly_price',
+        'relative_year_price',
         'partner_id',
         'sales_id',
         'governorate_id',
@@ -106,6 +110,8 @@ class Membership extends Model implements HasMedia
             'quick_wants_card' => 'boolean',
             'approved_at' => 'datetime',
             'legacy_notes' => 'array',
+            'relative_monthly_price' => 'decimal:2',
+            'relative_year_price' => 'decimal:2',
         ];
     }
 
@@ -180,6 +186,11 @@ class Membership extends Model implements HasMedia
     public const ADDED_BY_ADMIN = 'admin';
 
     public const ADDED_BY_MEMBER = 'member';
+
+    /** `relative_fee_type`: NULL = nobody chose (the relative behaves as it always did). */
+    public const FEE_FREE = 'free';
+
+    public const FEE_PAID = 'paid';
 
     public function isRelative(): bool
     {
@@ -439,13 +450,15 @@ class Membership extends Model implements HasMedia
     public function state(): string
     {
         if ($this->isRelative()) {
-            // A relative paid for by itself carries its own expiry; one without a date follows the primary card.
-            // A relative that paid its OWN fee stands on its own dates while they last (2026-11-24): the primary's trial ending does not cut it.
-            if ($this->paidItself()) {
-                return self::STATE_ACTIVE;
+            // A relative never outlives the primary card (owner decision 2026-11-29). Its own paid period can only end it EARLIER.
+            if ($this->isExpired()) {
+                return self::STATE_EXPIRED;
             }
 
-            return $this->isExpired() ? self::STATE_EXPIRED : $this->governingCard()->state();
+            $primary = $this->governingCard()->state();
+
+            // A PAID relative who has never paid is not on yet, however good the primary card is.
+            return $this->awaitingFee() && in_array($primary, [self::STATE_ACTIVE, self::STATE_TRIAL], true) ? self::STATE_INACTIVE : $primary;
         }
 
         if (\App\Services\Otp\MemberRegistration::isPending($this->membership_number)) {
@@ -463,10 +476,16 @@ class Membership extends Model implements HasMedia
         return $this->isExpired() ? self::STATE_EXPIRED : self::STATE_ACTIVE;
     }
 
-    /** A relative whose own fee was paid (`fee_order_id`) and whose own period has not ended: it does not depend on the primary's card. */
-    public function paidItself(): bool
+    /** Staff marked this relative «free»: it simply follows the primary card and is never asked for money. */
+    public function isFreeRelative(): bool
     {
-        return $this->isRelative() && $this->fee_order_id !== null && (bool) $this->is_active && $this->expiration_date?->isFuture() === true;
+        return $this->isRelative() && $this->relative_fee_type === self::FEE_FREE;
+    }
+
+    /** A «paid» relative with no paid period at all yet. */
+    public function awaitingFee(): bool
+    {
+        return $this->isRelative() && $this->relative_fee_type === self::FEE_PAID && $this->expiration_date === null;
     }
 
     /** Whole days left (0 when expired or undated). */
@@ -490,7 +509,7 @@ class Membership extends Model implements HasMedia
     public function isCurrent(): bool
     {
         if ($this->isRelative()) {
-            return (bool) $this->is_active && ! $this->isExpired() && ($this->paidItself() || $this->governingCard()->isCurrent());
+            return (bool) $this->is_active && ! $this->isExpired() && ! $this->awaitingFee() && $this->governingCard()->isCurrent();
         }
 
         return (bool) $this->is_active && ! ($this->expiration_date?->isPast() ?? false);
@@ -631,7 +650,7 @@ class Membership extends Model implements HasMedia
     /**
      * A relative added while the primary card is on TRIAL tries with it: it is active at once and keeps the primary's
      * trial end date (owner decision 2026-11-17). Set only by `CreateRelative`; once the relative pays its own fee the
-     * date becomes its own (`fee_order_id`).
+     * date becomes its own (a paid fee).
      */
     public bool $followsTrialExpiry = false;
 
@@ -643,6 +662,11 @@ class Membership extends Model implements HasMedia
             }
 
             return;
+        }
+
+        // Only a PRIMARY card holds relatives: a card that holds some can never become a relative itself.
+        if ($membership->exists && $membership->isDirty('member_type') && static::query()->where('parent_membership_id', $membership->id)->exists()) {
+            throw ValidationException::withMessages(['member_type' => ['A member who has relatives cannot become a relative.']]);
         }
 
         if (! $membership->relationship) {
@@ -665,7 +689,13 @@ class Membership extends Model implements HasMedia
         // expiry date `RelativeFee::activateFor` gave it (a period ahead).
         $membership->plan = self::PLAN_RELATIVE; // the column is NOT NULL; 'relative' is never trial or full
 
-        if ($membership->fee_order_id === null && ! $membership->followsTrialExpiry && (! $membership->exists || $membership->isDirty('expiration_date'))) {
+        // A «free» relative has no period of its own at all: it lives and ends with the primary card.
+        // A «paid» one keeps the date a payment (app order or staff) gave it.
+        if ($membership->relative_fee_type === self::FEE_FREE) {
+            $membership->expiration_date = null;
+            $membership->fee_order_id = null;
+        } elseif ($membership->relative_fee_type !== self::FEE_PAID && $membership->fee_order_id === null && ! $membership->followsTrialExpiry
+            && (! $membership->exists || $membership->isDirty('expiration_date'))) {
             $membership->expiration_date = null;
         }
 
@@ -720,9 +750,9 @@ class Membership extends Model implements HasMedia
             }
         });
 
-        // A changed expiry date is printed on the soft card: redraw it on the next view.
+        // A changed expiry date or number is printed on the soft card: redraw it on the next view.
         static::saved(function (self $membership) {
-            if ($membership->wasChanged('expiration_date')) {
+            if ($membership->wasChanged(['expiration_date', 'membership_number'])) {
                 \App\Services\CardGenerationService::forgetSoftRender($membership->id);
             }
         });

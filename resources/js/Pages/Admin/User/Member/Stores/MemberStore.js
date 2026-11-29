@@ -416,6 +416,11 @@ export const useMemberStore = defineStore('member', {
                         formData.append(`family_members[${index}][email]`, member.email);
                     }
                     formData.append(`family_members[${index}][is_active]`, member.is_active ? '1' : '0');
+                    ['membership_number', 'fee_type', 'fee_plan', 'monthly_price', 'year_price'].forEach((key) => {
+                        if (member[key]) {
+                            formData.append(`family_members[${index}][${key}]`, member[key]);
+                        }
+                    });
                     if (member.photo_file) {
                         console.log(`Appending photo file for family member ${index}:`, member.photo_file.name, member.photo_file.type);
                         formData.append(`family_members[${index}][photo]`, member.photo_file);

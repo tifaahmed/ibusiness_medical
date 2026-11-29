@@ -31,8 +31,17 @@
         <GalleryImagesCard />
 
         <!-- Family Members - Full Width -->
+        <!-- Only a primary member holds relatives -->
+        <div v-if="member?.membership?.is_relative" class="panel-note">
+          {{ t.member?.relative_holds_none || 'This member is a relative: relatives are added to the main member only.' }}
+          <Link
+            v-if="member.membership.primary?.user_slug"
+            :href="route('admin.user.membership.edit', member.membership.primary.user_slug)"
+            class="underline font-semibold"
+          >{{ member.membership.primary.name }} ({{ member.membership.primary.membership_number }})</Link>
+        </div>
         <FamilyMemberCard
-          v-if="member?.membership?.slug"
+          v-else-if="member?.membership?.slug"
           :family-members="member?.membership?.family_members || []"
           :user-slug="member?.slug"
           :membership-slug="member?.membership?.slug"

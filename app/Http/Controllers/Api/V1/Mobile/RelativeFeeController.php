@@ -56,6 +56,8 @@ class RelativeFeeController extends Controller
                 'relationship' => $m->relationship,
                 'state' => $m->state(),
                 'expiration_date' => $m->expiration_date?->toDateString(),
+                // This relative's own prices: draw these, they may differ from `fee`.
+                'plans' => RelativeFee::plansFor($m),
             ])->values()->all(),
         ]]);
     }
@@ -66,14 +68,16 @@ class RelativeFeeController extends Controller
         $card = $this->cardOf($user);
 
         if ($reason = $this->refusalFor($card)) {
-            return response()->json(['reason' => $reason, 'message' => $reason === 'parent_not_paid'
-                ? 'The card you belong to has not paid, so you buy a normal subscription of your own.'
-                : 'Relatives are paid for by a paid, current card.'], Response::HTTP_FORBIDDEN);
+            return response()->json(['reason' => $reason, 'message' => match ($reason) {
+                'parent_not_paid' => 'The card you belong to has not paid, so you buy a normal subscription of your own.',
+                'free_relative' => 'Your membership is free: there is nothing to pay.',
+                default => 'Relatives are paid for by a paid, current card.',
+            }], Response::HTTP_FORBIDDEN);
         }
 
         $waiting = $this->payable($card)->keyBy('id');
 
-        if (RelativeFee::plans() === []) {
+        if (RelativeFee::plans() === [] && $waiting->every(fn (Membership $m) => RelativeFee::plansFor($m) === [])) {
             return response()->json(['reason' => 'free', 'message' => 'Relatives carry no fee right now.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
@@ -91,19 +95,25 @@ class RelativeFeeController extends Controller
             'buyer_ip' => ['nullable', 'ip'],
         ]);
 
-        $plan = RelativeFee::plan($data['plan'] ?? null);
-        if ($plan === null) {
-            return response()->json(['reason' => 'plan_not_sold', 'message' => 'This plan is not available right now.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        $perRelative = $plan['price'];
-
         $ids = array_values(array_unique(array_map('intval', $data['relative_ids'])));
+        $planKey = ($data['plan'] ?? null) ?: RelativeFee::PLAN_YEAR;
+
+        // Every relative has their own price.
+        $prices = [];
+        foreach ($ids as $id) {
+            $plan = RelativeFee::plan($planKey, $waiting->get($id));
+            if ($plan === null) {
+                return response()->json(['reason' => 'plan_not_sold', 'message' => 'This plan is not available right now.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            $prices[$id] = $plan['price'];
+        }
+        $months = $planKey === RelativeFee::PLAN_MONTH ? 1 : RelativeFee::months();
+
         $paymentType = PaymentTypeEnum::from($data['payment_type']);
-        $total = round($perRelative * count($ids), 2);
+        $total = round(array_sum($prices), 2);
 
         try {
-            $order = DB::transaction(function () use ($ids, $waiting, $perRelative, $total, $paymentType, $user, $card, $request, $data, $plan) {
+            $order = DB::transaction(function () use ($ids, $waiting, $prices, $total, $paymentType, $user, $card, $request, $data, $planKey) {
                 $order = Order::query()->create([
                     'order_code' => Order::generateCode(),
                     'user_id' => $user->id,
@@ -127,17 +137,17 @@ class RelativeFeeController extends Controller
                     'source' => RelativeFee::SOURCE,
                 ]);
 
-                $order->products()->saveMany(array_map(function (int $id) use ($waiting, $perRelative, $plan) {
+                $order->products()->saveMany(array_map(function (int $id) use ($waiting, $prices, $planKey) {
                     $relative = $waiting->get($id);
                     $who = (string) $relative?->user?->name;
 
                     return new OrderProduct([
                         'name' => ['ar' => "اشتراك قريب — {$who}", 'en' => "Relative subscription — {$who}"],
-                        'slug' => RelativeFee::lineSlug($id, $plan['key']),
+                        'slug' => RelativeFee::lineSlug($id, $planKey),
                         'quantity' => 1,
                         'old_price' => null,
-                        'new_price' => $perRelative,
-                        'line_total' => $perRelative,
+                        'new_price' => $prices[$id],
+                        'line_total' => $prices[$id],
                     ]);
                 }, $ids));
 
@@ -166,9 +176,9 @@ class RelativeFeeController extends Controller
             'order_code' => $order->order_code,
             'source' => RelativeFee::SOURCE,
             'relatives' => $ids,
-            'unit_price' => $perRelative,
-            'plan' => $plan['key'],
-            'months' => $plan['months'],
+            'unit_prices' => $prices,
+            'plan' => $planKey,
+            'months' => $months,
             'total_amount' => (float) $order->total_amount,
             'payment_type' => $order->payment_type->value,
             'membership_number' => $order->membership_number,
@@ -191,8 +201,8 @@ class RelativeFeeController extends Controller
             ? Membership::query()->with('user')->whereKey($card->id)
             : $card->relatives()->with('user')->where('approval_status', '!=', ApprovalStatusEnum::REJECTED->value);
 
-        return $query->orderBy('id')->get()->filter(fn (Membership $m) => $m->fee_order_id === null
-            || ! Order::query()->whereKey($m->fee_order_id)->where('payment_status', PaymentStatusEnum::PENDING)->exists())->values();
+        return $query->orderBy('id')->get()->filter(fn (Membership $m) => ! $m->isFreeRelative() && ($m->fee_order_id === null
+            || ! Order::query()->whereKey($m->fee_order_id)->where('payment_status', PaymentStatusEnum::PENDING)->exists()))->values();
     }
 
     /** Why this card may not pay relative fees, or null. A relative on an unpaid card pays a normal plan instead. */
@@ -212,6 +222,11 @@ class RelativeFeeController extends Controller
 
         if (! $governing->isCurrent()) {
             return $card->isRelative() ? 'parent_not_paid' : 'not_current';
+        }
+
+        // A «free» relative has nothing to pay while the primary card is good.
+        if ($card->isFreeRelative()) {
+            return 'free_relative';
         }
 
         return null;

@@ -186,7 +186,7 @@ class RelativeFeeTest extends TestCase
     }
 
     /** @test */
-    public function a_relative_on_a_trial_card_pays_five_a_month_or_sixty_a_year_for_themself_and_stands_on_their_own_dates(): void
+    public function a_relative_on_a_trial_card_pays_five_a_month_or_sixty_a_year_for_themself_and_still_ends_with_the_card(): void
     {
         [$user, $card] = $this->member();
         $card->forceFill(['plan' => Membership::PLAN_TRIAL, 'expiration_date' => now()->addDays(10), 'trial_ends_at' => now()->addDays(10)])->save();
@@ -203,5 +203,11 @@ class RelativeFeeTest extends TestCase
             ->assertCreated()->assertJsonPath('order.total_amount', 5);
         // The year is on sale at 60 for the same relative (a second order waits until the first is settled).
         $this->getJson('/api/v1/mobile/relative-fees')->assertJsonPath('data.fee.per_relative', 60);
+
+        // Paid or not, a relative never outlives the primary card (2026-11-29).
+        Order::query()->latest('id')->firstOrFail()->update(['payment_status' => PaymentStatusEnum::ACCEPTED]);
+        $card->forceFill(['expiration_date' => now()->subDay(), 'trial_ends_at' => now()->subDay()])->save();
+        $this->assertFalse($relative->fresh()->isCurrent());
+        $this->assertSame(Membership::STATE_TRIAL_EXPIRED, $relative->fresh()->state());
     }
 }

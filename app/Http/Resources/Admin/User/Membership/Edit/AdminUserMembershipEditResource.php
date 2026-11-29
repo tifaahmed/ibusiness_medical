@@ -70,6 +70,13 @@ class AdminUserMembershipEditResource extends JsonResource
                     'sales_id' => $membership->sales_id,
                     'governorate_id' => $membership->governorate_id,
                     'city_id' => $membership->city_id,
+                    // A relative's own page: it holds no relatives, only a link to its primary member.
+                    'is_relative' => $membership->isRelative(),
+                    'primary' => $membership->isRelative() && $membership->parent ? [
+                        'name' => $membership->parent->user?->name,
+                        'membership_number' => $membership->parent->membership_number,
+                        'user_slug' => $membership->parent->user?->slug,
+                    ] : null,
                     'family_members' => $membership->relationLoaded('relatives')
                         ? $membership->relatives->map(function ($familyMember) use ($request) {
                             return (new FamilyMemberResource($familyMember))->toArray($request);

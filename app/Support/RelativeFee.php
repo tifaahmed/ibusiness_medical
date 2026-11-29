@@ -59,10 +59,31 @@ final class RelativeFee
         ]));
     }
 
-    /** @return array{key: string, price: float, months: int}|null */
-    public static function plan(?string $key): ?array
+    /**
+     * What THIS relative pays: staff's own price for them, else the settings' (owner decision 2026-11-29). A «free» relative
+     * is sold nothing.
+     *
+     * @return list<array{key: string, price: float, months: int}>
+     */
+    public static function plansFor(Membership $relative): array
     {
-        foreach (self::plans() as $plan) {
+        if ($relative->isFreeRelative()) {
+            return [];
+        }
+
+        $monthly = $relative->relative_monthly_price !== null ? round((float) $relative->relative_monthly_price, 2) : self::monthly();
+        $year = $relative->relative_year_price !== null ? round((float) $relative->relative_year_price, 2) : self::perRelative();
+
+        return array_values(array_filter([
+            $monthly > 0 ? ['key' => self::PLAN_MONTH, 'price' => $monthly, 'months' => 1] : null,
+            $year > 0 ? ['key' => self::PLAN_YEAR, 'price' => $year, 'months' => self::months()] : null,
+        ]));
+    }
+
+    /** @return array{key: string, price: float, months: int}|null */
+    public static function plan(?string $key, ?Membership $relative = null): ?array
+    {
+        foreach ($relative ? self::plansFor($relative) : self::plans() as $plan) {
             if ($plan['key'] === ($key ?: self::PLAN_YEAR)) {
                 return $plan;
             }
@@ -76,14 +97,19 @@ final class RelativeFee
     {
         $kind = $primary?->kind() ?? Membership::KIND_INDIVIDUAL;
 
+        // A relative who signed in sees their OWN price.
+        $own = $primary?->isRelative() ? $primary : null;
+        $plans = $own ? self::plansFor($own) : self::plans();
+        $price = fn (string $key): float => (float) (collect($plans)->firstWhere('key', $key)['price'] ?? 0);
+
         return [
-            'monthly' => self::monthly(),
+            'monthly' => $own ? $price(self::PLAN_MONTH) : self::monthly(),
             'months' => self::months(),
-            'per_relative' => self::perRelative(),
-            'plans' => self::plans(),
+            'per_relative' => $own ? $price(self::PLAN_YEAR) : self::perRelative(),
+            'plans' => $plans,
             'kind' => $kind,
             // Everybody may pay online; a company is ALSO offered the monthly request.
-            'pay_online' => self::plans() !== [],
+            'pay_online' => $plans !== [],
             'request_only' => $kind === Membership::KIND_COMPANY,
         ];
     }
@@ -118,9 +144,16 @@ final class RelativeFee
                 }
 
                 $relative = Membership::query()->lockForUpdate()->find((int) $m[1]);
-                $plan = self::plan($m[2] ?? self::PLAN_YEAR);
-                if ($relative === null || ! $relative->isRelative() || $plan === null) {
+                if ($relative === null || ! $relative->isRelative()) {
                     continue;
+                }
+
+                // The order was paid: the months follow the plan bought, whatever is on sale today.
+                $months = ($m[2] ?? self::PLAN_YEAR) === self::PLAN_MONTH ? 1 : self::months();
+
+                // Marked «free» after the order was placed, yet money arrived: they are a paying relative.
+                if ($relative->isFreeRelative()) {
+                    $relative->relative_fee_type = Membership::FEE_PAID;
                 }
 
                 $from = $relative->expiration_date?->isFuture() ? $relative->expiration_date->copy() : now();
@@ -130,7 +163,7 @@ final class RelativeFee
                     'is_active' => true,
                     'approval_status' => \App\Enums\FamilyMember\ApprovalStatusEnum::APPROVED->value,
                     'approved_at' => $relative->approved_at ?? now(),
-                    'expiration_date' => $from->addMonthsNoOverflow($plan['months'])->toDateString(),
+                    'expiration_date' => $from->addMonthsNoOverflow($months)->toDateString(),
                 ])->save();
                 $count++;
             }

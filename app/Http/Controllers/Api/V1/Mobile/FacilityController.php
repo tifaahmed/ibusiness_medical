@@ -108,7 +108,7 @@ class FacilityController extends Controller
         $homeCityId = ! empty($v['home_city_id']) ? (int) $v['home_city_id'] : null;
 
         $query = Facility::query()
-            ->select(['facilities.id', 'facilities.slug', 'facilities.name', 'facilities.facility_type_id', 'facilities.discount_percent'])
+            ->select(['facilities.id', 'facilities.slug', 'facilities.name', 'facilities.facility_type_id', 'facilities.discount_percent', 'facilities.visits_count'])
             ->with(['media' => fn ($q) => $q->whereIn('collection_name', ['logo', 'mobile_logo'])])
             ->when(! empty($v['q']), fn ($q) => $this->matchingTyped($q, (string) $v['q']))
             ->when(! empty($v['type']), fn ($q) => $q->where('facilities.facility_type_id', (int) $v['type']))
@@ -196,6 +196,7 @@ class FacilityController extends Controller
                 'discount' => $f->discount_percent !== null ? (float) $f->discount_percent : null,
                 'type' => isset($types[$f->facility_type_id]) ? ['id' => $f->facility_type_id, 'name' => $types[$f->facility_type_id]['name']] : null,
                 'distance_km' => isset($f->distance_km) ? round((float) $f->distance_km, 1) : null,
+                'visits' => (int) $f->visits_count,
                 'branch' => $branch ? $this->branchCard($branch, $governorates, $cities) : null,
             ];
         })->values()->all();

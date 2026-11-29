@@ -29,6 +29,34 @@ class QuizLoyaltyTest extends TestCase
         SiteSettings::forget();
     }
 
+    /** The admin setting `loyalty_quiz_plays_per_day`, as /admin/setting stores it. */
+    private function setPlays(string $value): void
+    {
+        SiteSettings::put(LoyaltyPoints::PLAYS_PER_DAY, $value, Setting::TYPE_NUMBER, ['en' => 'x', 'ar' => 'x']);
+        SiteSettings::forget();
+    }
+
+    /** @test */
+    public function the_admin_decides_the_plays_a_day_and_every_client_is_told(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $this->assertDatabaseHas('settings', ['slug' => LoyaltyPoints::PLAYS_PER_DAY, 'value' => '1']);
+
+        $this->setPlays('2');
+        $this->getJson('/api/v1/mobile/loyalty/badges')->assertOk()->assertJsonPath('data.plays_per_day', 2);
+        $this->getJson('/api/v1/loyalty')->assertOk()->assertJsonPath('data.plays_per_day', 2);
+
+        $answers = array_merge($this->play('a1', 1), $this->play('a2', 1), $this->play('a3', 1));
+        $this->postJson('/api/v1/loyalty/quiz-answers', ['answers' => $answers])->assertOk()
+            ->assertJsonPath('data.accepted', 2)->assertJsonPath('data.over_daily_limit', 1)->assertJsonPath('data.plays_per_day', 2);
+
+        // zero or a negative number never closes the game, and never lifts the cap
+        foreach (['0', '-3'] as $bad) {
+            $this->setPlays($bad);
+            $this->assertSame(1, LoyaltyPoints::playsPerDay());
+        }
+    }
+
     /** @test */
     public function a_wrong_answer_costs_nothing_until_the_admin_sets_a_price(): void
     {
@@ -261,7 +289,7 @@ class QuizLoyaltyTest extends TestCase
     /** @test */
     public function a_section_allows_five_plays_a_day_and_the_sixth_earns_nothing(): void
     {
-        config(['loyalty.quiz.plays_per_day' => 5]); // the cap is configurable; these cases pin the mechanics at 5
+        $this->setPlays('5'); // the cap is an admin setting; these cases pin the mechanics at 5
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
@@ -289,7 +317,7 @@ class QuizLoyaltyTest extends TestCase
     /** @test */
     public function by_default_a_section_allows_one_play_a_day_so_five_sections_allow_five(): void
     {
-        $this->assertSame(1, (int) config('loyalty.quiz.plays_per_day'));
+        $this->assertSame(1, LoyaltyPoints::playsPerDay());
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
@@ -303,7 +331,7 @@ class QuizLoyaltyTest extends TestCase
     /** @test */
     public function each_section_has_its_own_five_so_two_sections_allow_ten(): void
     {
-        config(['loyalty.quiz.plays_per_day' => 5]); // the cap is configurable; these cases pin the mechanics at 5
+        $this->setPlays('5'); // the cap is an admin setting; these cases pin the mechanics at 5
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
@@ -321,7 +349,7 @@ class QuizLoyaltyTest extends TestCase
     /** @test */
     public function the_allowance_is_back_the_next_day(): void
     {
-        config(['loyalty.quiz.plays_per_day' => 5]); // the cap is configurable; these cases pin the mechanics at 5
+        $this->setPlays('5'); // the cap is an admin setting; these cases pin the mechanics at 5
         Sanctum::actingAs(User::factory()->create());
         $yesterday = now()->subDay()->toIso8601String();
 

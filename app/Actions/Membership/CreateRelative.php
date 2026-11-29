@@ -3,9 +3,11 @@
 namespace App\Actions\Membership;
 
 use App\Enums\FamilyMember\ApprovalStatusEnum;
+use App\Models\MemberExtraCard;
 use App\Models\MemberLog;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\RelativeFeeChoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,7 +29,9 @@ class CreateRelative
     private static ?string $unusablePassword = null;
 
     /**
-     * @param  array{name: string, relationship: string, phone?: ?string, date_of_birth?: mixed, national_id?: ?string, email?: ?string, is_active?: bool}  $data
+     * `membership_number` (blank = a fresh one) and the fee fields (`RelativeFeeChoice`) are for staff only.
+     *
+     * @param  array<string, mixed>  $data  name, relationship, phone, date_of_birth, national_id, email, is_active, membership_number, fee_type, fee_plan, monthly_price, year_price
      */
     public function handle(Membership $primary, array $data, string $addedBy = Membership::ADDED_BY_ADMIN, ?int $adminId = null, ?Request $request = null): Membership
     {
@@ -52,12 +56,18 @@ class CreateRelative
 
         $this->assertFree($phone, $email, $nationalId);
 
+        $number = $byAdmin ? $this->clean($data['membership_number'] ?? null) : null;
+        if ($number !== null) {
+            self::assertNumberFree((string) $number);
+        }
+        $fee = $byAdmin ? RelativeFeeChoice::attributes($data) : [];
+
         // On a TRIAL card the family tries too: active at once, same end date as the primary, no approval (2026-11-17).
         $onTrial = $primary->isTrial() && $primary->isCurrent();
 
         $isActive = $addedBy === Membership::ADDED_BY_ADMIN ? (bool) ($data['is_active'] ?? true) : $onTrial;
 
-        return DB::transaction(function () use ($byAdmin, $primary, $data, $phone, $email, $nationalId, $dateOfBirth, $addedBy, $adminId, $request, $isActive, $onTrial) {
+        return DB::transaction(function () use ($number, $fee, $byAdmin, $primary, $data, $phone, $email, $nationalId, $dateOfBirth, $addedBy, $adminId, $request, $isActive, $onTrial) {
             $relationship = (string) $data['relationship'];
 
             $user = new User;
@@ -71,12 +81,14 @@ class CreateRelative
                 'partner_id' => $primary->partner_id,
             ])->save();
 
-            $number = Membership::newNumber();
+            $number = $number !== null ? (string) $number : Membership::newNumber();
             $now = now();
 
             $relative = new Membership;
             $relative->skipIdentityCheck = $byAdmin;
-            $relative->followsTrialExpiry = $onTrial;
+            // Staff's «free» / «paid» choice replaces the trial's shared end date.
+            $followsTrial = $onTrial && ($fee['relative_fee_type'] ?? null) === null;
+            $relative->followsTrialExpiry = $followsTrial;
             $relative->forceFill([
                 'user_id' => $user->id,
                 'membership_number' => $number,
@@ -97,11 +109,12 @@ class CreateRelative
                 'sales_id' => $primary->sales_id,
                 'created_by' => $adminId ?? $primary->created_by,
                 'is_active' => $isActive,
-                'expiration_date' => $onTrial ? $primary->expiration_date : null,
+                'expiration_date' => $followsTrial ? $primary->expiration_date : null,
                 'is_visible' => true,
                 'is_paid' => false,
                 'registration_date' => $now,
                 'completed_at' => $now,
+                ...$fee,
             ])->save();
 
             MemberLog::record(
@@ -114,6 +127,8 @@ class CreateRelative
                     'name' => $user->name,
                     'relationship' => $relationship,
                     'added_by' => $addedBy,
+                    'membership_number' => $relative->membership_number,
+                    ...$fee,
                 ],
                 request: $request,
             );
@@ -146,6 +161,29 @@ class CreateRelative
 
         if ($errors) {
             throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * A number staff typed for a relative: digits, and nobody else's — not a live or deleted card (both columns are
+     * unique) and not another member's extra card.
+     */
+    public static function assertNumberFree(string $number, ?int $ignoreMembershipId = null): void
+    {
+        if (preg_match('/^\d{1,20}$/', $number) !== 1) {
+            throw ValidationException::withMessages(['membership_number' => ['The membership number must contain digits only.']]);
+        }
+
+        $taken = Membership::withTrashed()
+            ->when($ignoreMembershipId, fn ($q) => $q->whereKeyNot($ignoreMembershipId))
+            ->where(fn ($q) => $q->where('membership_number', $number)->orWhere('slug', $number))
+            ->exists()
+            || MemberExtraCard::query()->where('card_number', $number)->where('status', '!=', 'cancelled')
+                ->when($ignoreMembershipId, fn ($q) => $q->where('membership_id', '!=', $ignoreMembershipId))
+                ->exists();
+
+        if ($taken) {
+            throw ValidationException::withMessages(['membership_number' => ['This membership number is already in use.']]);
         }
     }
 

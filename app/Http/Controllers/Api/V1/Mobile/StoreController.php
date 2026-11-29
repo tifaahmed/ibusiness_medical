@@ -85,6 +85,8 @@ class StoreController extends Controller
             'radius_km' => ['nullable', 'integer', 'in:'.implode(',', self::RADIUS_STEPS_KM)],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:40'],
             'sort' => ['nullable', 'in:nearest,discount,visits,newest,none'],
+            /* Only stores with at least one product in the shop (the products page's store filter). */
+            'has_products' => ['nullable', 'boolean'],
         ]);
 
         $lat = isset($v['lat']) ? (float) $v['lat'] : null;
@@ -95,13 +97,14 @@ class StoreController extends Controller
         $hasPoint = $lat !== null && $lng !== null;
 
         $query = Store::query()
-            ->select(['stores.id', 'stores.slug', 'stores.title', 'stores.offer_percent_from', 'stores.offer_percent_to'])
+            ->select(['stores.id', 'stores.slug', 'stores.title', 'stores.offer_percent_from', 'stores.offer_percent_to', 'stores.visits_count'])
             ->with([
                 'media' => fn ($q) => $q->whereIn('collection_name', ['logo', 'mobile_logo']),
                 'categories:id,name',
             ])
             ->withCount(['products' => fn ($q) => $q->visibleInShop()])
             ->when(! empty($v['q']), fn ($q) => $this->matchingTyped($q, (string) $v['q']))
+            ->when($request->boolean('has_products'), fn ($q) => $q->whereHas('products', fn ($p) => $p->visibleInShop()))
             ->when(! empty($v['category_id']), fn ($q) => $q->whereHas('categories', fn ($c) => $c->where('store_categories.id', (int) $v['category_id'])))
             ->when($governorateId, fn ($q) => $q->whereHas('branches', fn ($b) => $b->where('governorate_id', $governorateId)))
             ->when($cityId, fn ($q) => $q->whereHas('branches', fn ($b) => $b->where('city_id', $cityId)));
@@ -111,7 +114,8 @@ class StoreController extends Controller
 
         if ($hasPoint) {
             $query->leftJoinSub(
-                $this->nearestBranchKm('store_branches', 'store_id', $lat, $lng),
+                // Inside a chosen governorate / city only its branches count, so the distance is that of the branch the card shows (as for facilities).
+                $this->nearestBranchKm('store_branches', 'store_id', $lat, $lng, $governorateId, $cityId),
                 'nearest_branch',
                 fn ($join) => $join->on('stores.id', '=', 'nearest_branch.store_id'),
             )->addSelect('nearest_branch.distance_km');
@@ -182,6 +186,7 @@ class StoreController extends Controller
                 'products_count' => (int) $s->products_count,
                 'branches_count' => $branches->get($s->id, collect())->count(),
                 'distance_km' => isset($s->distance_km) ? round((float) $s->distance_km, 1) : null,
+                'visits' => (int) $s->visits_count,
                 'branch' => $branch ? $this->branchCard($branch, $governorates, $cities) : null,
             ];
         })->values()->all();

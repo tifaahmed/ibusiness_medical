@@ -56,6 +56,9 @@ class StoreFamilyMemberRequest extends FormRequest
             'email' => 'nullable|email|max:255',
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif,avif',
             'is_active' => ['nullable', 'boolean'],
+            // Uniqueness is checked by CreateRelative / UpdateRelative (live and deleted cards, extra cards).
+            'membership_number' => 'nullable|string|regex:/^\d{1,20}$/',
+            ...\App\Support\RelativeFeeChoice::rules(),
         ];
     }
 

@@ -34,6 +34,12 @@ trait FindsRelatives
             'national_id' => $relative->national_id,
             'is_active' => (bool) $relative->is_active,
             'approval_status' => $relative->approval_status,
+            'membership_number' => $relative->membership_number,
+            'fee_type' => $relative->relative_fee_type,
+            'fee_plan' => $relative->relative_fee_plan,
+            'monthly_price' => $relative->relative_monthly_price,
+            'year_price' => $relative->relative_year_price,
+            'expiration_date' => $relative->expiration_date?->toDateString(),
         ];
     }
 }

@@ -12,7 +12,7 @@
 
       <!-- Details -->
       <div class="rounded-xl border border-border bg-card text-card-foreground p-4 sm:p-6 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-medium mb-1">Name (English) *</label>
             <input v-model="form.name.en" type="text" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" :disabled="busy" />
@@ -40,11 +40,27 @@
                 : 'Physical card: the printed one. It has no full name or expiry date.' }}
             </p>
           </div>
-          <div>
-            <label class="block text-xs font-medium mb-1">Blank artwork (card_empty)</label>
+        </div>
+
+        <!-- Blank artwork: the empty card every field is drawn on. -->
+        <div class="border-t border-border pt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+          <div class="sm:col-span-2 space-y-2">
+            <label class="block text-xs font-medium">Blank artwork (card_empty)</label>
+            <p class="text-[11px] text-muted-foreground">
+              The empty card, with nothing drawn on it. Click the picture to open it full size.
+            </p>
             <input type="file" accept="image/*" class="w-full text-xs" :disabled="busy" @change="onArtwork($event, 'card_empty')" />
-            <p class="mt-1 text-[11px] text-muted-foreground truncate">{{ artworkLabel }}</p>
+            <p class="text-[11px] text-muted-foreground truncate">{{ artworkLabel }}</p>
           </div>
+          <a
+            :href="artworkUrl"
+            target="_blank"
+            rel="noopener"
+            data-testid="blank-artwork-preview"
+            class="rounded-md border border-border bg-muted/30 aspect-[8.5/5.5] flex items-center justify-center overflow-hidden cursor-zoom-in"
+          >
+            <img :src="artworkUrl" alt="Blank card" class="w-full h-full object-contain" />
+          </a>
         </div>
 
         <!-- Sample card: the picture of this design shown on the templates list. -->

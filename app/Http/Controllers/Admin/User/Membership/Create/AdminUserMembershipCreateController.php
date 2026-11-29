@@ -69,6 +69,8 @@ class AdminUserMembershipCreateController extends BaseController
 
         return Inertia::render('Admin/User/Member/Create/MemberCreateView', [
             'relationshipOptions' => RelationshipEnum::getOptions(),
+            // The settings' relative prices: what a relative with no price of their own pays.
+            'relativeFeeDefaults' => ['monthly' => \App\Support\RelativeFee::monthly(), 'year' => \App\Support\RelativeFee::perRelative(), 'months' => \App\Support\RelativeFee::months()],
             'addressTypeOptions' => \App\Enums\Address\AddressTypeEnum::getOptions(),
             'companyOptions' => $companies,
             'partnerOptions' => $partners,

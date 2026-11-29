@@ -74,7 +74,9 @@ class FamilyController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'can_add_children' => $this->isFather($member) && ($member->gender === 'male' || ($membership !== null && RelativeRules::husbandOf($membership) !== null)),
+                // Only a PRIMARY card adds relatives (owner rule): a relative is never offered it.
+                'is_relative' => $membership?->isRelative() ?? false,
+                'can_add_children' => ! ($membership?->isRelative() ?? false) && $this->isFather($member) && ($member->gender === 'male' || ($membership !== null && RelativeRules::husbandOf($membership) !== null)),
                 // The names the client should ask for (it draws them; the backend builds the final name).
                 'name_rules' => ['father' => 'grandfather_name_only', 'child' => 'first_name_only', 'other' => 'full_name'],
                 // What a relative costs (the client draws it; it never computes it) and whether this card is a company's.
@@ -151,9 +153,10 @@ class FamilyController extends Controller
     }
 
     /**
-     * Any relative, added from the app. Needs the national ID number, both
-     * faces of the ID card and a photo of the person — all required — and
-     * waits for staff approval before it counts on the card.
+     * Any relative, added from the app. Needs the national ID number and waits
+     * for staff approval before it counts on the card. Pictures (ID card faces,
+     * photo) are OPTIONAL: the app sends none (owner decision 2026-11-28), older
+     * builds still do and they are kept.
      */
     public function storeMember(Request $request): JsonResponse
     {
@@ -166,9 +169,9 @@ class FamilyController extends Controller
             'national_id' => ['required', 'digits:14'],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
-            'id_front' => ['required', 'image', 'mimes:jpeg,png,jpg,webp'],
-            'id_back' => ['required', 'image', 'mimes:jpeg,png,jpg,webp'],
-            'photo' => ['required', 'image', 'mimes:jpeg,png,jpg,webp'],
+            'id_front' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp'],
+            'id_back' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp'],
+            'photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp'],
         ]);
 
         $membership = $this->membershipOf($member);
@@ -197,9 +200,15 @@ class FamilyController extends Controller
                 'date_of_birth' => $validated['date_of_birth'] ?? null,
             ], Membership::ADDED_BY_MEMBER, null, $request);
 
-            $this->mediaService->uploadImage($familyMember, $request->file('photo'), 'photo');
-            $this->mediaService->uploadImage($familyMember, $request->file('id_front'), 'national_id_front', 'local');
-            $this->mediaService->uploadImage($familyMember, $request->file('id_back'), 'national_id_back', 'local');
+            if ($request->hasFile('photo')) {
+                $this->mediaService->uploadImage($familyMember, $request->file('photo'), 'photo');
+            }
+            if ($request->hasFile('id_front')) {
+                $this->mediaService->uploadImage($familyMember, $request->file('id_front'), 'national_id_front', 'local');
+            }
+            if ($request->hasFile('id_back')) {
+                $this->mediaService->uploadImage($familyMember, $request->file('id_back'), 'national_id_back', 'local');
+            }
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -586,6 +595,9 @@ class FamilyController extends Controller
             'phone_verified' => $familyMember->user?->phone_verified_at !== null,
             'date_of_birth' => $familyMember->user?->date_of_birth?->format('Y-m-d'),
             'national_id' => $familyMember->national_id,
+            // 'free' (nothing to pay, follows the primary card) | 'paid' | null (not chosen by staff).
+            'fee_type' => $familyMember->relative_fee_type,
+            'expiration_date' => $familyMember->expiration_date?->toDateString(),
             // The owner may fill in what is missing on any relative and remove any of them; an approved one keeps its name and filled data (staff change those).
             'can_delete' => $canEdit,
             'locked' => $this->isApproved($familyMember),

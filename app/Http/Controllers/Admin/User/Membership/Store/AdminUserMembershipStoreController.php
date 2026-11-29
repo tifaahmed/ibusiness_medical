@@ -127,6 +127,7 @@ class AdminUserMembershipStoreController extends BaseController
                             'national_id' => $familyMember['national_id'] ?? null,
                             'email' => $familyMember['email'] ?? null,
                             'is_active' => isset($familyMember['is_active']) ? (bool) $familyMember['is_active'] : true,
+                            ...array_intersect_key($familyMember, array_flip(['membership_number', 'fee_type', 'fee_plan', 'monthly_price', 'year_price'])),
                         ], \App\Models\Membership::ADDED_BY_ADMIN, \Illuminate\Support\Facades\Auth::id(), $request);
 
                         // Handle photo upload if provided

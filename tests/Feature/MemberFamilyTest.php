@@ -72,7 +72,7 @@ class MemberFamilyTest extends TestCase
     }
 
     /** @test */
-    public function adding_a_relative_without_the_id_images_is_rejected(): void
+    public function a_relative_can_be_added_without_any_picture(): void
     {
         [$member] = $this->member('Mona Adel', 'female');
         Sanctum::actingAs($member);
@@ -81,8 +81,10 @@ class MemberFamilyTest extends TestCase
             'name' => 'Sara Adel',
             'relationship' => 'mother',
             'national_id' => '29801010102345',
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['id_front', 'id_back', 'photo']);
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('memberships', ['national_id' => '29801010102345']);
+        $this->assertDatabaseCount('media', 0);
     }
 
     /** @test */

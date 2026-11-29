@@ -345,10 +345,7 @@
                         <div class="flex-1 min-w-0">
                           <div class="flex items-center gap-2 mb-1">
                             <h4 class="font-semibold text-white text-sm">{{ member.name }}</h4>
-                            <span
-                              class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
-                              :class="member.is_active ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-500/40' : 'bg-slate-500/25 text-slate-300 border border-slate-500/30'"
-                            >
+                            <span class="chip" :class="member.is_active ? 'chip-positive' : 'chip-neutral'">
                               {{ member.is_active ? (t.member?.active || 'Active') : (t.member?.inactive || 'Inactive') }}
                             </span>
                           </div>
@@ -373,6 +370,24 @@
                               {{ member.email }}
                             </span>
                           </div>
+                        </div>
+                        <div v-if="member.user_slug" class="flex gap-1 flex-shrink-0">
+                          <Link
+                            :href="route('admin.user.membership.show', member.user_slug)"
+                            class="p-2 rounded-md border border-border hover:bg-accent transition-colors"
+                            :title="t.common?.view || 'View'"
+                            :aria-label="t.common?.view || 'View'"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="value-info"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                          </Link>
+                          <Link
+                            :href="route('admin.user.membership.edit', member.user_slug)"
+                            class="p-2 rounded-md border border-border hover:bg-accent transition-colors"
+                            :title="t.common?.edit || 'Edit'"
+                            :aria-label="t.common?.edit || 'Edit'"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                          </Link>
                         </div>
                       </div>
                     </div>

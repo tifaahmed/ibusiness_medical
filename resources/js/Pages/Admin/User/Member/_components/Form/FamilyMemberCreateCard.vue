@@ -43,6 +43,7 @@
         </h3>
         <form @submit.prevent="handleSubmit" class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <RelativeFeeFields :form="form" :errors="errors" />
             <FormInput
               v-model="form.name"
               :label="t.common?.name || 'Name'"
@@ -158,6 +159,14 @@
                     {{ member.is_active ? (t.member?.active || 'Active') : (t.member?.inactive || 'Inactive') }}
                   </span>
                 </div>
+                <div class="mb-2 flex flex-wrap gap-1.5">
+                  <span v-if="member.membership_number" class="chip chip-neutral">{{ member.membership_number }}</span>
+                  <span v-if="member.fee_type === 'free'" class="chip chip-positive">{{ t.member?.relative_fee_free || 'Free' }}</span>
+                  <span v-else-if="member.fee_type === 'paid'" class="chip chip-info">
+                    {{ t.member?.relative_fee_paid || 'Paid' }} · {{ member.fee_plan === 'month' ? (t.member?.relative_plan_month || 'Monthly') : (t.member?.relative_plan_year || 'Yearly') }}
+                    · {{ (member.fee_plan === 'month' ? member.monthly_price || page.props.relativeFeeDefaults?.monthly : member.year_price || page.props.relativeFeeDefaults?.year) }} {{ t.member?.egp || 'EGP' }}
+                  </span>
+                </div>
                 <p class="text-sm text-white/80 mb-2">
                   <span class="font-medium">{{ getRelationshipLabel(member.relationship) }}</span>
                   <span v-if="member.date_of_birth" class="ml-2">
@@ -229,6 +238,7 @@ import { ref, computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { FormInput, FormSelect, FormDateInput, FormCheckbox, ImageFileInput } from '@/Components/form';
 import { useNotification } from '@/composables/useNotification';
+import RelativeFeeFields from './RelativeFeeFields.vue';
 
 const props = defineProps({
   modelValue: {
@@ -260,6 +270,11 @@ const relationshipOptions = computed(() => {
 
 const form = ref({
   name: '',
+  membership_number: '',
+  fee_type: 'system',
+  fee_plan: 'year',
+  monthly_price: '',
+  year_price: '',
   relationship: '',
   date_of_birth: '',
   phone: '',
@@ -273,6 +288,11 @@ const form = ref({
 const resetForm = () => {
   form.value = {
     name: '',
+    membership_number: '',
+      fee_type: 'system',
+      fee_plan: 'year',
+      monthly_price: '',
+      year_price: '',
     relationship: '',
     date_of_birth: '',
     phone: '',
@@ -298,6 +318,11 @@ const editMember = (index) => {
   const member = props.modelValue[index];
   form.value = {
     name: member.name || '',
+    membership_number: member.membership_number || '',
+    fee_type: member.fee_type || 'system',
+    fee_plan: member.fee_plan || 'year',
+    monthly_price: member.monthly_price || '',
+    year_price: member.year_price || '',
     relationship: member.relationship || '',
     date_of_birth: member.date_of_birth || '',
     phone: member.phone || '',
@@ -366,6 +391,11 @@ const handleSubmit = () => {
 
   const memberData = {
     name: form.value.name,
+    membership_number: String(form.value.membership_number || '').trim() || null,
+    fee_type: form.value.fee_type === 'system' ? null : form.value.fee_type,
+    fee_plan: form.value.fee_type === 'paid' ? form.value.fee_plan : null,
+    monthly_price: form.value.fee_type === 'paid' ? form.value.monthly_price || null : null,
+    year_price: form.value.fee_type === 'paid' ? form.value.year_price || null : null,
     relationship: form.value.relationship,
     date_of_birth: form.value.date_of_birth || null,
     phone: form.value.phone || null,

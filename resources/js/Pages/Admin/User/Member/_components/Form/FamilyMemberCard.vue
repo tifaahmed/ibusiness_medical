@@ -43,6 +43,7 @@
         </h3>
         <form @submit.stop.prevent="handleSubmit" class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <RelativeFeeFields :form="form" :errors="errors" :original-number="editingMember?.membership_number || ''" />
             <FormInput
               v-model="form.name"
               :label="t.common?.name || 'Name'"
@@ -145,6 +146,13 @@
         :debug-log="debugLog"
       />
 
+      <RelativePaymentDialog
+        :member="payingMember"
+        :user-slug="userSlug"
+        :membership-slug="membershipSlug"
+        @close="payingMember = null"
+      />
+
       <!-- Family Members List -->
       <div v-if="familyMembers.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div
@@ -171,21 +179,21 @@
                 <div class="flex items-center gap-2 mb-1">
                   <h4 class="font-semibold text-white">{{ member.name }}</h4>
                   <span
-                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
-                    :class="member.is_active ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-500/40' : 'bg-slate-500/25 text-slate-300 border border-slate-500/30'"
+                    class="chip"
+                    :class="member.is_active ? 'chip-positive' : 'chip-neutral'"
                   >
                     {{ member.is_active ? (t.member?.active || 'Active') : (t.member?.inactive || 'Inactive') }}
                   </span>
                   <span
                     v-if="member.approval_status === 'pending'"
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-500/30 text-amber-200 border border-amber-500/40"
+                    class="chip chip-warning gap-1"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                     {{ t.member?.pending_approval || 'Pending approval' }}
                   </span>
                   <span
                     v-else-if="member.approval_status === 'rejected'"
-                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-500/30 text-red-200 border border-red-500/40"
+                    class="chip chip-negative"
                   >
                     {{ t.member?.rejected || 'Rejected' }}
                   </span>
@@ -247,9 +255,23 @@
                     {{ member.email }}
                   </span>
                 </div>
+                <RelativeDetails class="mt-2" :member="member" @pay="openPayment" />
               </div>
             </div>
             <div class="flex gap-2 flex-shrink-0">
+              <!-- New tab, so unsaved changes on this form are not lost. -->
+              <a
+                v-if="member.user_slug"
+                :href="route('admin.user.membership.show', member.user_slug)"
+                target="_blank"
+                rel="noopener"
+                @click.stop
+                class="p-2 rounded-md hover:bg-accent transition-colors"
+                :title="t.common?.view || 'View'"
+                :aria-label="t.common?.view || 'View'"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="value-info"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              </a>
               <button
                 @click.stop="editMember(member)"
                 type="button"
@@ -299,6 +321,9 @@ import { router, useForm, usePage } from '@inertiajs/vue3';
 import { FormInput, FormSelect, FormDateInput, FormCheckbox, ImageFileInput } from '@/Components/form';
 import { useNotification } from '@/composables/useNotification';
 import ValidationErrorsDialog from "@/Components/ui/ValidationErrorsDialog.vue";
+import RelativeFeeFields from './RelativeFeeFields.vue';
+import RelativeDetails from './RelativeDetails.vue';
+import RelativePaymentDialog from './RelativePaymentDialog.vue';
 
 // The literal wire payload — every entry actually appended to the FormData
 // that goes over the network, in the order it was appended. Lets the
@@ -363,6 +388,11 @@ const relationshipOptions = computed(() => {
 
 const form = ref({
   name: '',
+  membership_number: '',
+  fee_type: 'system',
+  fee_plan: 'year',
+  monthly_price: '',
+  year_price: '',
   relationship: '',
   date_of_birth: '',
   phone: '',
@@ -372,9 +402,17 @@ const form = ref({
   photo_preview: null
 });
 
+const payingMember = ref(null);
+const openPayment = (member) => { payingMember.value = member; };
+
 const resetForm = () => {
   form.value = {
     name: '',
+    membership_number: '',
+    fee_type: 'system',
+    fee_plan: 'year',
+    monthly_price: '',
+    year_price: '',
     relationship: '',
     date_of_birth: '',
     phone: '',
@@ -399,6 +437,11 @@ const editMember = (member) => {
   showAddForm.value = true;
   form.value = {
     name: member.name || '',
+    membership_number: member.membership_number || '',
+    fee_type: member.fee_type || 'system',
+    fee_plan: member.fee_plan || 'year',
+    monthly_price: member.monthly_price ?? '',
+    year_price: member.year_price ?? '',
     relationship: member.relationship || '',
     date_of_birth: member.date_of_birth || '',
     phone: member.phone || '',
@@ -465,6 +508,18 @@ const handleSubmit = () => {
     formData.append('email', form.value.email);
   }
   formData.append('is_active', form.value.is_active ? '1' : '0');
+  const number = String(form.value.membership_number || '').trim();
+  // An untouched number is not sent: an old one may not be digits only.
+  if (number && number !== String(editingMember.value?.membership_number || '')) {
+    formData.append('membership_number', number);
+  }
+  const paid = form.value.fee_type === 'paid';
+  formData.append('fee_type', form.value.fee_type === 'system' ? '' : form.value.fee_type);
+  if (paid) {
+    formData.append('fee_plan', form.value.fee_plan);
+    formData.append('monthly_price', form.value.monthly_price ?? '');
+    formData.append('year_price', form.value.year_price ?? '');
+  }
   if (photoFile.value) {
     formData.append('photo', photoFile.value);
   }

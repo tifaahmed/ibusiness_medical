@@ -28,6 +28,20 @@ final class LoyaltyPoints
 
     public const MAX_PER_PRODUCT = 'loyalty_points_max_per_product';
 
+    /** The admin setting: how many times a player may play EACH quiz section in a day (extra plays from referrals come on top). */
+    public const PLAYS_PER_DAY = 'loyalty_quiz_plays_per_day';
+
+    /**
+     * Plays a day per section: the admin setting, else config/loyalty.php. Never below 1 (the app has no "unlimited" or "closed"),
+     * never above 100.
+     */
+    public static function playsPerDay(): int
+    {
+        $plays = (int) SiteSettings::get(self::PLAYS_PER_DAY, config('loyalty.quiz.plays_per_day', 1));
+
+        return min(100, max(1, $plays));
+    }
+
     /** Points for an answer. `$seconds` is the time the player took (null = unknown, which pays the lowest tier). */
     public static function forAnswer(bool $correct, ?float $seconds): int
     {

@@ -58,6 +58,10 @@ class ActivateSubscription
                     'company_id' => null,
                     'member_kind' => Membership::KIND_INDIVIDUAL,
                     'fee_order_id' => null,
+                    'relative_fee_type' => null,
+                    'relative_fee_plan' => null,
+                    'relative_monthly_price' => null,
+                    'relative_year_price' => null,
                 ]);
             }
 

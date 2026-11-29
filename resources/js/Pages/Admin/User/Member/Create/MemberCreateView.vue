@@ -117,6 +117,12 @@ const handleSubmit = () => {
       phone: member.phone || null,
       email: member.email || null,
       is_active: member.is_active ?? true,
+      national_id: member.national_id || null,
+      membership_number: member.membership_number || null,
+      fee_type: member.fee_type || null,
+      fee_plan: member.fee_plan || null,
+      monthly_price: member.monthly_price || null,
+      year_price: member.year_price || null,
     };
     
     // Add photo file if exists
