@@ -401,6 +401,10 @@
                   >
                     {{ t.card_default || 'Default' }}
                   </span>
+                  <!-- The phone was proved by a code. -->
+                  <span v-if="member.phone" class="chip ms-1" :class="member.phone_verified ? 'chip-positive' : 'chip-neutral'" data-testid="member-phone-verified">
+                    {{ member.phone_verified ? '✅ ' + (page.props.translations?.admin?.member_list?.filters?.phone_verified || 'Verified phone') : (page.props.translations?.admin?.member_list?.filters?.phone_unverified || 'Unverified phone') }}
+                  </span>
                   <!-- A relative: its relation, and whose card it hangs on. -->
                   <span
                     v-if="member.membership?.member_type === 'relative'"

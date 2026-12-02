@@ -34,7 +34,13 @@ class ProductType extends Model
         'name',
         'slug',
         'created_by',
+        'show_on_icafe',
     ];
+
+    protected function casts(): array
+    {
+        return ['show_on_icafe' => 'boolean'];
+    }
 
     public function creator(): BelongsTo
     {

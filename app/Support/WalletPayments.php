@@ -10,6 +10,8 @@ use App\Models\OrderLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Support\Promo\PromoBaskets;
+use App\Support\Promo\PromoRejected;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -126,7 +128,7 @@ final class WalletPayments
      *
      * @return array{ok: bool, reason: ?string, subscription?: MembershipSubscription}  reason: disabled | no_plan | not_enough
      */
-    public static function buyMembership(Membership $membership, User $buyer): array
+    public static function buyMembership(Membership $membership, User $buyer, ?string $promoCode = null, ?\Illuminate\Http\Request $request = null): array
     {
         if (! self::membershipEnabled()) {
             return ['ok' => false, 'reason' => 'disabled'];
@@ -137,12 +139,25 @@ final class WalletPayments
             return ['ok' => false, 'reason' => 'no_plan'];
         }
 
+        $referral = Referrals::pendingDiscount($membership, $plan['key']);
         $plan['price'] = Referrals::apply($plan['price'], $membership, $plan['key']);
 
-        $subscription = DB::transaction(function () use ($membership, $buyer, $plan) {
+        $basket = null;
+        $discount = 0.0;
+        if (filled($promoCode)) {
+            $basket = PromoBaskets::membership($membership, $plan, $buyer, $request, useWallet: true, referralDiscount: $referral);
+            $checked = PromoCodes::evaluate($promoCode, $basket);
+            if (! $checked->ok) {
+                throw new PromoRejected($checked, $basket);
+            }
+            $discount = $checked->discount();
+        }
+        $due = max(0.0, round($plan['price'] - $discount, 2));
+
+        $subscription = DB::transaction(function () use ($membership, $buyer, $plan, $due, $promoCode, $basket) {
             User::query()->whereKey($buyer->id)->lockForUpdate()->first();
 
-            if (WalletTransaction::balanceOf($buyer->id) < $plan['price']) {
+            if (WalletTransaction::balanceOf($buyer->id) < $due) {
                 return null;
             }
 
@@ -150,10 +165,15 @@ final class WalletPayments
                 'method' => MembershipSubscription::METHOD_WALLET, 'status' => MembershipSubscription::STATUS_PENDING,
                 'amount' => $plan['price'], 'months' => $plan['months'],
             ]);
-            WalletTransaction::query()->create([
-                'user_id' => $buyer->id, 'source' => WalletTransaction::SOURCE_MEMBERSHIP, 'client_id' => 'subscription:'.$subscription->id,
-                'amount' => -$plan['price'], 'note' => 'membership '.$membership->membership_number,
-            ]);
+            if ($basket !== null) {
+                PromoCodes::applyToSubscription($subscription, $promoCode, $basket);
+            }
+            if ($due > 0) {
+                WalletTransaction::query()->create([
+                    'user_id' => $buyer->id, 'source' => WalletTransaction::SOURCE_MEMBERSHIP, 'client_id' => 'subscription:'.$subscription->id,
+                    'amount' => -$due, 'note' => 'membership '.$membership->membership_number,
+                ]);
+            }
 
             return $subscription;
         });

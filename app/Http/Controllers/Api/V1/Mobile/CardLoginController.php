@@ -64,12 +64,13 @@ class CardLoginController extends Controller
         }
 
         $phone = (string) $membership->user?->phone;
+        $hasPassword = (bool) $membership->user?->hasMemberPassword();
 
         if (PhoneNumbers::national($phone) === null) {
-            return response()->json(['reason' => 'no_phone', 'message' => __('auth.otp.card_no_phone'), 'data' => ['has_phone' => false]]);
+            return response()->json(['reason' => 'no_phone', 'message' => __('auth.otp.card_no_phone'), 'data' => ['has_phone' => false, 'has_password' => $hasPassword]]);
         }
 
-        return response()->json(['reason' => 'hint', 'data' => ['has_phone' => true, 'phone_masked' => $this->otp->maskPhone($phone)]]);
+        return response()->json(['reason' => 'hint', 'data' => ['has_phone' => true, 'phone_masked' => $this->otp->maskPhone($phone), 'has_password' => $hasPassword]]);
     }
 
     /** Check the code texted to the card's phone and sign in. */
@@ -158,8 +159,12 @@ class CardLoginController extends Controller
     /** The card behind the typed number: a real one (not a `REG-` placeholder), with its owner. */
     private function card(Request $request): ?Membership
     {
-        $number = trim((string) $request->validate(['card_number' => ['required', 'string', 'max:64']])['card_number']);
+        return self::findCard(trim((string) $request->validate(['card_number' => ['required', 'string', 'max:64']])['card_number']));
+    }
 
+    /** A card that can be signed in with, by its number (or an extra card's). */
+    public static function findCard(string $number): ?Membership
+    {
         return Membership::visible()
             // A relative signs in with THEIR OWN card number too: the code goes to the phone on that card, or they add theirs once.
             ->where(fn ($q) => $q->where('membership_number', $number)->orWhereHas('extraCards', fn ($c) => $c->where('card_number', $number)))

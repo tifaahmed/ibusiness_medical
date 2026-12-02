@@ -56,6 +56,12 @@
         />
       </div>
 
+      <!-- Shown on the iCafe site -->
+      <div class="w-full sm:w-48">
+        <label class="flex items-center gap-1.5 sm:gap-2 text-xs leading-none font-medium select-none w-full mb-1" for="offer_icafe">On iCafe</label>
+        <Select id="offer_icafe" v-model="filters.icafe" :options="icafeOptions" :placeholder="t.common?.all || 'All'" @change="handleFilterChange" />
+      </div>
+
     </div>
 
     <!-- Reset Filter - Only show if there's an active filter -->
@@ -95,7 +101,8 @@ const props = defineProps({
     type: Object,
     default: () => ({
       search: '',
-      offerable_type: ''
+      offerable_type: '',
+      icafe: ''
     })
   }
 });
@@ -112,13 +119,19 @@ const offerTypeOptions = computed(() => [
   { value: 'App\\Models\\FacilityBranch', label: t.value.facility_branch?.label || 'Facility Branch' }
 ]);
 
+const icafeOptions = [
+  { value: 'yes', label: 'Shown on iCafe' },
+  { value: 'no', label: 'Not on iCafe' },
+];
+
 const emit = defineEmits(['filter-change']);
 
 const getInitialFilters = () => {
   if (props.initialFilters) {
     return {
       search: props.initialFilters.search || '',
-      offerable_type: props.initialFilters.offerable_type || ''
+      offerable_type: props.initialFilters.offerable_type || '',
+      icafe: props.initialFilters.icafe || ''
     };
   }
 
@@ -126,20 +139,22 @@ const getInitialFilters = () => {
     const urlParams = new URLSearchParams(window.location.search);
     return {
       search: urlParams.get('search') || '',
-      offerable_type: urlParams.get('offerable_type') || ''
+      offerable_type: urlParams.get('offerable_type') || '',
+      icafe: urlParams.get('icafe') || ''
     };
   }
 
   return {
     search: '',
-    offerable_type: ''
+    offerable_type: '',
+    icafe: ''
   };
 };
 
 const filters = ref(getInitialFilters());
 
 const hasActiveFilters = computed(() => {
-  return !!(filters.value.search || filters.value.offerable_type);
+  return !!(filters.value.search || filters.value.offerable_type || filters.value.icafe);
 });
 
 let searchTimeout = null;
@@ -160,7 +175,8 @@ const handleSearch = (event) => {
 const handleReset = () => {
   filters.value = {
     search: '',
-    offerable_type: ''
+    offerable_type: '',
+    icafe: ''
   };
   applyFilters();
 };
@@ -181,6 +197,7 @@ const applyFilters = (filterValues = null) => {
   if (currentFilters.offerable_type && currentFilters.offerable_type !== '') {
     params.offerable_type = currentFilters.offerable_type;
   }
+  if (currentFilters.icafe) params.icafe = currentFilters.icafe;
 
   emit('filter-change', currentFilters);
 

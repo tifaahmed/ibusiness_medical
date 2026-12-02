@@ -39,6 +39,12 @@ class AppServiceProvider extends ServiceProvider
         FacilityBranch::observe(FacilityAuditObserver::class);
         FacilityManager::observe(FacilityAuditObserver::class);
 
+        // Tell the iCafe storefront when its products/offers/orders change (no-op without ICAFE_WEBHOOK_URL).
+        \App\Models\Product::observe(\App\Observers\IcafeSyncObserver::class);
+        \App\Models\Offer::observe(\App\Observers\IcafeSyncObserver::class);
+        \App\Models\ProductType::observe(\App\Observers\IcafeSyncObserver::class);
+        \App\Models\Order::observe(\App\Observers\IcafeSyncObserver::class);
+
         /*
          * The super admin passes every permission check, by virtue of the role
          * rather than by what happens to be in `role_has_permissions`.

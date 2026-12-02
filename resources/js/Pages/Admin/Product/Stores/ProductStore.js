@@ -21,6 +21,7 @@ export const useProductStore = defineStore('product', {
             // The three storefront switches. A new product is live everywhere.
             is_visible: true,
             is_accessible: true,
+            show_on_icafe: false,
             is_purchasable: true,
             wallet_payable: false,
             points_payable: false,
@@ -67,6 +68,7 @@ export const useProductStore = defineStore('product', {
                 // The three storefront switches. A new product is live everywhere.
                 is_visible: true,
                 is_accessible: true,
+                show_on_icafe: false,
                 is_purchasable: true,
                 wallet_payable: false,
                 points_payable: false,
@@ -135,6 +137,7 @@ export const useProductStore = defineStore('product', {
                  */
                 is_visible: product.is_visible ?? true,
                 is_accessible: product.is_accessible ?? true,
+                show_on_icafe: product.show_on_icafe ?? false,
                 is_purchasable: product.is_purchasable ?? true,
                 wallet_payable: product.wallet_payable ?? false,
                 points_payable: product.points_payable ?? false,

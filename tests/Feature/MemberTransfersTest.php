@@ -27,6 +27,32 @@ class MemberTransfersTest extends TestCase
         SiteSettings::forget();
     }
 
+    /** @test */
+    public function the_admin_may_keep_points_inside_the_family(): void
+    {
+        $this->open();
+        [$head, $card] = $this->member('01011111111', 500, 100);
+        [$child, $childCard] = $this->member('01022222222');
+        $this->member('01033333333');
+        $childCard->forceFill(['member_type' => Membership::TYPE_RELATIVE, 'parent_membership_id' => $card->id, 'approval_status' => 'approved'])->saveQuietly();
+        SiteSettings::put(MemberTransfers::POINTS_FAMILY_ONLY, '1', Setting::TYPE_BOOLEAN);
+        SiteSettings::forget();
+
+        Sanctum::actingAs($head);
+        $this->getJson('/api/v1/transfers')->assertJsonPath('data.points_family_only', true);
+        $send = fn (string $phone, string $kind, string $id) => $this->postJson('/api/v1/transfers', ['phone' => $phone, 'kind' => $kind, 'amount' => 50, 'id' => $id]);
+        $send('01033333333', 'points', 'f1')->assertStatus(422)->assertJsonPath('reason', 'family_only');
+        $this->postJson('/api/v1/transfers/lookup', ['phone' => '01033333333', 'kind' => 'points'])->assertStatus(422)->assertJsonPath('reason', 'family_only');
+        $send('01022222222', 'points', 'f2')->assertOk();
+        $send('01033333333', 'wallet', 'f3')->assertOk(); // wallet money is not affected
+
+        SiteSettings::put(MemberTransfers::POINTS_FAMILY_ONLY, '0', Setting::TYPE_BOOLEAN);
+        SiteSettings::forget();
+        $send('01033333333', 'points', 'f4')->assertOk();
+        $this->assertSame(400, LoyaltyTransaction::balanceOf($head->id));
+        $this->assertSame(50, LoyaltyTransaction::balanceOf($child->id));
+    }
+
     private function member(string $phone, int $points = 0, float $wallet = 0): array
     {
         $user = User::factory()->create(['phone' => $phone]);

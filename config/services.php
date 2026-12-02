@@ -38,6 +38,17 @@ return [
     ],
 
     /*
+     * The iCafe Next storefront (icafe-next). It PULLS the products/offers an admin ticked
+     * "Show on the iCafe site" for, and is told by a signed webhook when something changes.
+     * Unset URL = no webhook is sent.
+     */
+    'icafe' => [
+        'webhook_url' => env('ICAFE_WEBHOOK_URL'),
+        'webhook_secret' => env('ICAFE_WEBHOOK_SECRET'),
+        'show_all' => (bool) env('ICAFE_SHOW_ALL', false),
+    ],
+
+    /*
      * The Deilar marketing site — the public face members are pointed at. The
      * QR code printed on a card encodes {url}/membership/{slug}, so this value
      * ends up on physical cards: see App\Support\PublicMembershipUrl.

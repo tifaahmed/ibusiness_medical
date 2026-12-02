@@ -64,9 +64,11 @@ class UpdateUserMembershipAction
 
             // Update password if provided
             if ($passwordUpdated) {
-                $user->update([
-                    'password' => Hash::make($validated['password']),
-                ]);
+                if (\App\Support\MemberPassword::isGuessable($user, $validated['password'])) {
+                    $user->update(['password' => Hash::make($validated['password'])]);
+                } else {
+                    $user->setMemberPassword($validated['password']);
+                }
             }
 
             // Get is_active value from request, default to true if not provided

@@ -35,6 +35,7 @@ class UpdateProductRequest extends FormRequest
              */
             'is_visible' => 'nullable|boolean',
             'is_accessible' => 'nullable|boolean',
+            'show_on_icafe' => 'nullable|boolean',
             'is_purchasable' => 'nullable|boolean',
             'wallet_payable' => 'nullable|boolean',
             'points_payable' => 'nullable|boolean',

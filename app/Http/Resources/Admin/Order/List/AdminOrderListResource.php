@@ -25,8 +25,11 @@ class AdminOrderListResource extends JsonResource
             'channel' => match (true) {
                 $this->source === \App\Models\Order::SOURCE_MOBILE_APP, $this->source === \App\Support\PhysicalCard::SOURCE => 'app',
                 $this->source === \App\Models\Order::SOURCE_STOREFRONT => 'website',
+                $this->source === \App\Models\Order::SOURCE_ICAFE => 'icafe',
                 default => null,
             },
+            'promo_code' => $this->promo_code,
+            'promo_discount' => (float) $this->promo_discount,
             'wallet_amount' => (float) $this->wallet_amount,
             'points_used' => (int) $this->points_used,
             'points_amount' => (float) $this->points_amount,

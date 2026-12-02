@@ -327,6 +327,7 @@
               <div>
                 <label class="text-xs font-medium text-muted-foreground">{{ t.order?.total_amount || 'Total Amount' }}</label>
                 <p class="text-lg font-semibold mt-0.5">{{ formatPrice(order.total_amount) }}</p>
+                <span v-if="order.promo_code" class="chip chip-accent mt-1" data-testid="order-promo">{{ t.sidebar?.promo_codes || 'Promo codes' }}: <b class="font-mono" dir="ltr">{{ order.promo_code }}</b> −{{ formatPrice(order.promo_discount) }}</span>
               </div>
               <div v-if="saved">
                 <label class="text-xs font-medium text-muted-foreground">{{ t.order?.membership_discount || 'Membership discount' }}</label>
@@ -403,7 +404,7 @@
                 <p v-if="order.points_rate" class="mt-1 text-xs text-muted-foreground">
                   {{ (t.order?.points_rate_line || 'Rate at the sale: :points points = 1 EGP').replace(':points', order.points_rate) }}
                 </p>
-                <p v-if="order.channel" class="text-xs text-muted-foreground">{{ t.order?.channel || 'Channel' }}: {{ order.channel === 'app' ? (t.order?.channel_app || 'Mobile app') : (t.order?.channel_website || 'Deilar website') }}</p>
+                <p v-if="order.channel" class="text-xs text-muted-foreground">{{ t.order?.channel || 'Channel' }}: {{ order.channel === 'icafe' ? 'iCafe' : order.channel === 'app' ? (t.order?.channel_app || 'Mobile app') : (t.order?.channel_website || 'Deilar website') }}</p>
               </div>
               <!-- The gap the courier or the wallet still has to close. -->
               <div v-if="outstanding > 0" class="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1.5">

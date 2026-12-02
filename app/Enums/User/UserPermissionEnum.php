@@ -56,6 +56,9 @@ enum UserPermissionEnum
 
     public const MANAGE_OWN_MEMBERSHIP_USAGES = 'manage own membership usages';
 
+    /** Promo codes: create, switch off, and read who used them. */
+    public const MANAGE_PROMO_CODES = 'manage promo codes';
+
     public const MANAGE_OFFERS = 'manage offers';
 
     public const MANAGE_OWN_OFFERS = 'manage own offers';
@@ -311,6 +314,7 @@ enum UserPermissionEnum
             self::VIEW_PARTNER_MEMBERSHIP_CARD_PATCHES,
             self::CREATE_PARTNER_MEMBERSHIP_CARD_PATCHES,
             self::MANAGE_CARD_TEMPLATES,
+            self::MANAGE_PROMO_CODES,
             self::VIEW_MEMBER_NOTES,
             self::ADD_MEMBER_NOTES,
             self::VIEW_CARD_DELIVERIES,

@@ -21,6 +21,7 @@ class UpdateProductTypeAction
             // Update the product type
             $productType->update([
                 'name' => $validated['name'],
+                'show_on_icafe' => (bool) ($validated['show_on_icafe'] ?? false),
             ]);
 
             $productType->refresh();

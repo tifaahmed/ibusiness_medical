@@ -21,6 +21,9 @@ use App\Models\OrderProduct;
 use App\Models\Product;
 use App\Services\Paymob\PaymobException;
 use App\Support\PointsPayments;
+use App\Support\Promo\PromoBaskets;
+use App\Support\Promo\PromoRejected;
+use App\Support\PromoCodes;
 use App\Support\ShopDelivery;
 use App\Support\WalletPayments;
 use Illuminate\Http\JsonResponse;
@@ -79,6 +82,15 @@ class OrderController extends Controller
          */
         $buyer = $request->user('sanctum');
 
+        /*
+         * iCafe checkout (`account_from_phone`): an order placed without signing in belongs to the account of
+         * its phone number — the existing one, or a new one made now — so the buyer can follow it later.
+         * Opt-in per request: every other storefront and the app keep their guest checkout exactly as before.
+         */
+        if (! $buyer instanceof \App\Models\User && $request->boolean('account_from_phone')) {
+            $buyer = $this->accountForPhone((string) $request->input('customer_phone'));
+        }
+
         // An expired card (trial ended or lapsed) cannot pay with loyalty points: refuse clearly instead of charging the full price unasked.
         if ($request->boolean('use_points', false) && PointsPayments::blockedReason($buyer) !== null) {
             return response()->json(['reason' => 'points_card_expired', 'message' => 'Your card has expired, so loyalty points cannot be used. Renew the card first.'], \Illuminate\Http\Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -117,6 +129,8 @@ class OrderController extends Controller
                 $totalBeforeDiscount = 0.0;
                 /* The part of the basket loyalty points may discount: only products the admin allowed (`points_payable`). */
                 $pointsLines = [];
+                /* The same basket as a promo code sees it. */
+                $promoLines = [];
 
                 foreach ($items as $slug => $quantity) {
                     $product = $products->get($slug);
@@ -135,8 +149,9 @@ class OrderController extends Controller
 
                     $total += (float) $line->line_total;
                     if ($product->points_payable) {
-                        $pointsLines[] = ['amount' => (float) $line->line_total, 'cap' => $product->pointsCap()];
+                        $pointsLines[] = ['amount' => (float) $line->line_total, 'cap' => $product->pointsCap(), 'line' => count($promoLines)];
                     }
+                    $promoLines[] = PromoBaskets::productLine($product, (float) $line->line_total);
                     $totalBeforeDiscount += (float) ($line->old_price ?? $line->new_price ?? 0) * $quantity;
 
                     $lines[] = $line;
@@ -225,7 +240,19 @@ class OrderController extends Controller
                 $order->products()->saveMany($lines);
                 $order->shipments()->createMany($shipments);
 
+                /* The promo code comes off first; points and the wallet pay what is left. An unusable code refuses the whole order. */
+                $promo = PromoCodes::applyToOrder($order, $request->input('promo_code'), PromoBaskets::products(
+                    $promoLines, (float) $delivery['delivery_price'], $buyer, $request->input('membership_number'),
+                    (string) $request->input('customer_phone'), (string) $request->input('customer_full_name'),
+                    $order->source === Order::SOURCE_MOBILE_APP ? 'mobile' : 'website',
+                    $request->boolean('use_points'), $request->boolean('use_wallet'), $order->ip_address,
+                ));
+                $goodsDiscount = $promo?->goodsDiscount ?? 0.0;
+
                 /* The caps (the product's own or the system's, then the whole order's) shrink what points may discount. */
+                if ($promo !== null) {
+                    $pointsLines = array_map(fn (array $l) => ['amount' => max(0.0, $l['amount'] - ($promo->lineDiscounts[$l['line']] ?? 0))] + $l, $pointsLines);
+                }
                 $pointsEligible = PointsPayments::eligible($pointsLines);
 
                 /* Points first (only for products that accept them), then the wallet on whatever products are left to pay.
@@ -236,11 +263,13 @@ class OrderController extends Controller
                     ? PointsPayments::applyToOrder($order, $buyer, $pointsEligible)
                     : 0.0;
                 if ($request->boolean('use_wallet', false)) {
-                    WalletPayments::applyToOrder($order, $buyer, max(0.0, round($total - $pointsAmount, 2)));
+                    WalletPayments::applyToOrder($order, $buyer, max(0.0, round($total - $goodsDiscount - $pointsAmount, 2)));
                 }
 
                 return $order;
             });
+        } catch (PromoRejected $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             Log::error('Storefront order could not be placed.', [
                 'route' => $request->path(),
@@ -267,6 +296,8 @@ class OrderController extends Controller
                    against the lines is explained by the log rather than
                    investigated. */
                 'delivery_price' => (float) $order->delivery_price,
+                'promo_code' => $order->promo_code,
+                'promo_discount' => (float) $order->promo_discount,
                 'cod_fee' => (float) $order->cod_fee,
                 'customer_email' => $order->customer_email,
                 /* And why it was not charged, when it was not — otherwise a
@@ -335,6 +366,25 @@ class OrderController extends Controller
             'order' => new OrderResource($order->fresh()->load('products', 'shipments')),
             'payment' => $payment,
         ], Response::HTTP_CREATED);
+    }
+
+    /** The member account for a phone number (made when there is none); null for staff phones or when it cannot be made — the order is then simply a guest order. */
+    private function accountForPhone(string $phone): ?\App\Models\User
+    {
+        try {
+            $otp = app(\App\Services\Otp\MemberOtp::class);
+            $registration = app(\App\Services\Otp\MemberRegistration::class);
+
+            if (\App\Support\PhoneNumbers::national($phone) === null || $registration->belongsToStaff($phone)) {
+                return null;
+            }
+
+            return $otp->findMember($phone) ?? $registration->register($phone);
+        } catch (Throwable $exception) {
+            Log::warning('Order account could not be resolved from the phone.', ['message' => $exception->getMessage()]);
+
+            return null;
+        }
     }
 
     /**

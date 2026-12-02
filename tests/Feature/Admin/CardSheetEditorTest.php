@@ -118,4 +118,29 @@ class CardSheetEditorTest extends TestCase
         $this->assertSame(8.6, $p['width']);                                       // untouched by the refused one
         $this->assertLessThanOrEqual($p['width'], $p['back_width']);               // the back is never bigger than the front
     }
+
+    public function test_templates_are_saved_listed_and_soft_deleted(): void
+    {
+        $by = $this->admin(['view membership card patches', 'create membership card patches']);
+        $card = $this->batch($by);
+        $body = ['name' => 'Wide gap', 'side_margin' => 0.5, 'print' => ['width' => 8.4, 'height' => 5.4], 'cards' => [['dx' => 0.3, 'dy' => 0, 'w' => null, 'h' => null]]];
+
+        $this->actingAs($by)->post(route('admin.membership-card-patches.sheet.templates.store', $card->id), $body)->assertSessionHasNoErrors();
+
+        $tpl = \App\Models\CardSheetTemplate::firstOrFail();
+        $this->assertSame('Wide gap', $tpl->name);
+        $this->assertSame(0.5, $tpl->layout['side_margin']);
+        $this->assertSame(8.4, $tpl->layout['print']['width']);
+        $this->assertSame(0.3, $tpl->layout['cards'][0]['dx']);
+        // a template never touches the ACTIVE layout
+        $this->assertSame(0.25, CardPrint::sheet()['side_margin']);
+
+        $props = $this->actingAs($by)->get(route('admin.membership-card-patches.sheet', $card->id))->viewData('page')['props'];
+        $this->assertCount(1, $props['sheetTemplates']);
+
+        $this->actingAs($by)->post(route('admin.membership-card-patches.sheet.templates.store', $card->id), ['name' => ''])->assertSessionHasErrors('name');
+
+        $this->actingAs($by)->delete(route('admin.membership-card-patches.sheet.templates.destroy', [$card->id, $tpl->id]))->assertSessionHasNoErrors();
+        $this->assertSoftDeleted('card_sheet_templates', ['id' => $tpl->id]);
+    }
 }

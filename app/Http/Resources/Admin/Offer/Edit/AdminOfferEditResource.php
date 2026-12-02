@@ -28,6 +28,7 @@ class AdminOfferEditResource extends JsonResource
             'phone' => $this->phone,
             'price' => $this->price,
             'old_price' => $this->old_price,
+            'show_on_icafe' => (bool) $this->show_on_icafe,
             'discount_percentage' => $this->discount_percentage,
             'has_discount' => $this->hasDiscount(),
             'image'            => $this->image,

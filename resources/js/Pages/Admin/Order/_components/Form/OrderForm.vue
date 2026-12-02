@@ -346,6 +346,9 @@
           />
           <!-- Read-only: which money paid this order. Points are shown as points AND pounds,
                with the rate this order was sold at (the setting may have changed since). -->
+          <div v-if="order.promo_code" class="col-span-full">
+            <span class="chip chip-accent">{{ t.sidebar?.promo_codes || 'Promo codes' }}: <b class="font-mono" dir="ltr">{{ order.promo_code }}</b> −{{ formatPrice(order.promo_discount) }}</span>
+          </div>
           <div v-if="order.wallet_amount > 0 || order.points_amount > 0 || order.real_paid > 0" class="col-span-full rounded-md border border-border p-3 space-y-1.5">
             <p class="text-xs font-semibold text-foreground">{{ t.order?.paid_breakdown || 'How it was paid' }}</p>
             <div class="flex flex-wrap gap-2">
@@ -701,7 +704,8 @@ const totalDiffersFromLines = computed(() => {
   /* Delivery is charged on top of the lines, so the figure to compare against
      is lines + delivery. Without it every storefront order that pays for
      delivery would report a mismatch it does not have. */
-  return Math.abs(charged - (orderStore.linesTotal + (Number(form.value.delivery_price) || 0))) > 0.009;
+  /* A promo code's discount comes off the same sum. */
+  return Math.abs(charged - (orderStore.linesTotal + (Number(form.value.delivery_price) || 0) - (Number(props.order.promo_discount) || 0))) > 0.009;
 });
 
 const paymentTypeChanged = computed(() => form.value.payment_type !== props.order.payment_type);

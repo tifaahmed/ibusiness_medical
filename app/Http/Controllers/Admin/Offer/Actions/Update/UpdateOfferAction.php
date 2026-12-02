@@ -28,6 +28,7 @@ class UpdateOfferAction
                 'phone' => $validated['phone'] ?? null,
                 'price' => $validated['price'] ?? null,
                 'old_price' => $validated['old_price'] ?? null,
+                'show_on_icafe' => array_key_exists('show_on_icafe', $validated) ? (bool) $validated['show_on_icafe'] : (bool) $offer->show_on_icafe,
             ]);
 
             // Handle image upload

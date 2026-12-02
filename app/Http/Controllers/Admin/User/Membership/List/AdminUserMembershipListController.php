@@ -233,6 +233,8 @@ class AdminUserMembershipListController extends BaseController
                 $mq->whereHas('subscriptions', fn ($sq) => $this->paidSubscriptions($sq, $filters));
                 $listingFilter($mq);
             }))
+            ->when($filters['phone_verified'] === true, fn ($q) => $q->whereNotNull('users.phone_verified_at'))
+            ->when($filters['phone_verified'] === false, fn ($q) => $q->whereNull('users.phone_verified_at'))
             ->when($filters['dup_phone'] === true, fn ($q) => $q->whereIn('phone', $this->duplicatedValues('users', 'phone')))
             ->when($filters['dup_national_id'] === true, fn ($q) => $q->whereHas('memberships', fn ($mq) => $mq->whereIn('national_id', $this->duplicatedValues('memberships', 'national_id'))))
             ->with(['memberships' => function ($q) use ($filters, $isActiveFilter, $partnerIdFilter, $creatorFilter, $saleIdFilter, $companyIdFilter, $membershipNumberFilter, $listingFilter) {
@@ -494,6 +496,8 @@ class AdminUserMembershipListController extends BaseController
             ->when($filters['has_static_otp'] === true, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->withActiveFixedCode()))
             ->when($filters['has_static_otp'] === false, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->whereNotIn('users.id', User::query()->withActiveFixedCode()->select('id'))))
             ->when($this->hasPaidFilter($filters), fn ($q) => $q->whereHas('subscriptions', fn ($sq) => $this->paidSubscriptions($sq, $filters)))
+            ->when($filters['phone_verified'] === true, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->whereNotNull('phone_verified_at')))
+            ->when($filters['phone_verified'] === false, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->whereNull('phone_verified_at')))
             ->when($filters['dup_phone'] === true, fn ($q) => $q->whereHas('user', fn ($uq) => $uq->whereIn('phone', $this->duplicatedValues('users', 'phone'))))
             ->when($filters['dup_national_id'] === true, fn ($q) => $q->whereIn('national_id', $this->duplicatedValues('memberships', 'national_id')))
             ->when(! empty($filters['chart_days']), fn ($q) => $q->whereHas('user', fn ($uq) => $uq->where('created_at', '>=', now()->subDays((int) $filters['chart_days']))));
@@ -607,6 +611,7 @@ class AdminUserMembershipListController extends BaseController
             'has_static_otp' => $request->has('has_static_otp') ? (bool) $request->input('has_static_otp') : null,
             'paid_via' => in_array($request->input('paid_via'), ['any', ...MembershipSubscription::methods()], true) ? $request->input('paid_via') : null,
             'paid_app' => $request->has('paid_app') ? (bool) $request->input('paid_app') : null,
+            'phone_verified' => $request->has('phone_verified') ? (bool) $request->input('phone_verified') : null,
             'dup_phone' => $request->has('dup_phone') ? (bool) $request->input('dup_phone') : null,
             'dup_national_id' => $request->has('dup_national_id') ? (bool) $request->input('dup_national_id') : null,
             'last_activation_changer' => $request->input('last_activation_changer', ''),

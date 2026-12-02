@@ -14,11 +14,16 @@ use App\Services\Paymob\PaymobException;
 use App\Support\MembershipDiscounts;
 use App\Support\MembershipPlan;
 use App\Support\PaymentMethods;
+use App\Support\Promo\PromoBasket;
+use App\Support\Promo\PromoBaskets;
+use App\Support\Promo\PromoRejected;
+use App\Support\PromoCodes;
 use App\Support\Referrals;
 use App\Support\WalletPayments;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -72,22 +77,39 @@ class StartSubscription
         }
 
         /* A member brought by another gets the referral discount off the FIRST subscription (never below 1 pound). */
+        $referral = Referrals::pendingDiscount($membership, $plan['key']);
         $plan['price'] = Referrals::apply($plan['price'], $membership, $plan['key']);
 
         /*
-         * Points and the wallet only on a press (`use_points`, `use_wallet`). An older payment still holding such a discount is
-         * cancelled first (the points / wallet money go back), so a new attempt always starts from the real price.
+         * Points and the wallet only on a press (`use_points`, `use_wallet`). An older payment still holding such a discount (or a
+         * promo code) is cancelled first (the points / wallet money / code use go back), so a new attempt starts from the real price.
          */
-        $membership->subscriptions()->where('status', MembershipSubscription::STATUS_PENDING)
-            ->where(fn ($q) => $q->where('points_used', '>', 0)->orWhere('wallet_amount', '>', 0))
-            ->get()->each(fn (MembershipSubscription $old) => $old->update(['status' => MembershipSubscription::STATUS_CANCELED]));
+        $this->releaseHeld($membership);
 
         $user = $request?->user();
         $press = $user !== null && (int) $membership->user_id === (int) $user->id && ($request->boolean('use_points') || $request->boolean('use_wallet'));
-        $quote = $press ? MembershipDiscounts::quote($user, (float) $plan['price'], $request->boolean('use_points'), $request->boolean('use_wallet')) : null;
+
+        /* The promo code comes off the plan first; points and the wallet pay what is left. An unusable code refuses the payment. */
+        $code = $request?->input('promo_code');
+        $basket = null;
+        $due = (float) $plan['price'];
+        if (filled($code)) {
+            $basket = PromoBaskets::membership($membership, $plan, $user, $request, $press && $request->boolean('use_points'), $press && $request->boolean('use_wallet'), $referral);
+            $checked = PromoCodes::evaluate($code, $basket);
+            if (! $checked->ok) {
+                throw new PromoRejected($checked, $basket);
+            }
+            $due = max(0.0, round($due - $checked->discount(), 2));
+        }
+
+        $quote = $press && $due > 0 ? MembershipDiscounts::quote($user, $due, $request->boolean('use_points'), $request->boolean('use_wallet')) : null;
 
         if ($quote !== null && ($quote['points_used'] > 0 || $quote['wallet_amount'] > 0)) {
-            return $this->discounted($membership, $user, $method, $email, $returnUrl, $receipts, $reference, $request, $plan, $quote['due']);
+            return $this->discounted($membership, $user, $method, $email, $returnUrl, $receipts, $reference, $request, $plan, $quote['due'], $code, $basket, $due);
+        }
+
+        if ($basket !== null) {
+            return $this->withPromo($membership, $method, $email, $returnUrl, $receipts, $reference, $request, $plan, $due, $code, $basket);
         }
 
         if (in_array($method, MembershipSubscription::RECEIPT_METHODS, true) && $receipts === []) {
@@ -106,19 +128,60 @@ class StartSubscription
      * @param  list<UploadedFile>  $receipts
      * @param  array{key: string, price: float, months: int}  $plan
      */
-    private function discounted(Membership $membership, \App\Models\User $user, string $method, ?string $email, ?string $returnUrl, array $receipts, ?string $reference, ?Request $request, array $plan, float $due): array
+    private function discounted(Membership $membership, \App\Models\User $user, string $method, ?string $email, ?string $returnUrl, array $receipts, ?string $reference, ?Request $request, array $plan, float $due, ?string $code = null, ?PromoBasket $basket = null, ?float $afterPromo = null): array
     {
         if ($due > 0 && in_array($method, MembershipSubscription::RECEIPT_METHODS, true) && $receipts === []) {
             throw ValidationException::withMessages(['receipt' => ['Please attach the transfer receipt.']]);
         }
 
-        $subscription = MembershipDiscounts::open($membership, $user, $plan, $method, $request->boolean('use_points'), $request->boolean('use_wallet'), [
-            'email' => $email,
-            'reference' => $reference,
-            'channel' => $request ? ContactChannelEnum::fromRequest($request)->value : null,
-            'ip_address' => $request?->ip(),
-        ]);
+        $subscription = DB::transaction(function () use ($membership, $user, $plan, $method, $request, $email, $reference, $code, $basket, $afterPromo) {
+            $subscription = MembershipDiscounts::open($membership, $user, $basket === null ? $plan : ['price' => $afterPromo] + $plan, $method, $request->boolean('use_points'), $request->boolean('use_wallet'), [
+                'email' => $email,
+                'reference' => $reference,
+                'channel' => $request ? ContactChannelEnum::fromRequest($request)->value : null,
+                'ip_address' => $request?->ip(),
+            ]);
 
+            if ($basket !== null) {
+                PromoCodes::applyToSubscription($subscription, $code, $basket, amountAlreadyReduced: true);
+            }
+
+            return $subscription;
+        });
+
+        return $this->settle($subscription, $membership, $method, $email, $returnUrl, $receipts, $reference, $request, $plan);
+    }
+
+    /** A payment with a promo code and nothing else taken off. @param array{key: string, price: float, months: int} $plan */
+    private function withPromo(Membership $membership, string $method, ?string $email, ?string $returnUrl, array $receipts, ?string $reference, ?Request $request, array $plan, float $due, string $code, PromoBasket $basket): array
+    {
+        if ($due > 0 && in_array($method, MembershipSubscription::RECEIPT_METHODS, true) && $receipts === []) {
+            throw ValidationException::withMessages(['receipt' => ['Please attach the transfer receipt.']]);
+        }
+
+        $subscription = DB::transaction(function () use ($membership, $method, $email, $reference, $request, $plan, $code, $basket) {
+            $subscription = $membership->subscriptions()->create([
+                'method' => $method, 'status' => MembershipSubscription::STATUS_PENDING,
+                'amount' => $plan['price'], 'months' => $plan['months'], 'reference' => $reference, 'email' => $email,
+                'channel' => $request ? ContactChannelEnum::fromRequest($request)->value : null, 'ip_address' => $request?->ip(),
+            ]);
+            PromoCodes::applyToSubscription($subscription, $code, $basket);
+
+            return $subscription;
+        });
+
+        return $this->settle($subscription, $membership, $method, $email, $returnUrl, $receipts, $reference, $request, $plan);
+    }
+
+    /**
+     * A prepared payment: nothing left = the card is activated at once; else it goes to the gateway (which gives the discounts
+     * back if it cannot be reached) or to customer services.
+     *
+     * @param  list<UploadedFile>  $receipts
+     * @param  array{key: string, price: float, months: int}  $plan
+     */
+    private function settle(MembershipSubscription $subscription, Membership $membership, string $method, ?string $email, ?string $returnUrl, array $receipts, ?string $reference, ?Request $request, array $plan): array
+    {
         if ((float) $subscription->amount <= 0) {
             app(ActivateSubscription::class)->handle($subscription);
 
@@ -140,6 +203,13 @@ class StartSubscription
         return $this->throughCustomerServices($membership, $method, $email, $receipts, $reference, $request, $plan, $subscription);
     }
 
+    private function releaseHeld(Membership $membership): void
+    {
+        $membership->subscriptions()->where('status', MembershipSubscription::STATUS_PENDING)
+            ->where(fn ($q) => $q->where('points_used', '>', 0)->orWhere('wallet_amount', '>', 0)->orWhere('promo_discount', '>', 0))
+            ->get()->each(fn (MembershipSubscription $old) => $old->update(['status' => MembershipSubscription::STATUS_CANCELED]));
+    }
+
     /** The yearly plan bought from the member's own wallet; needs the whole price there. Only the signed-in owner of the card can do it. */
     private function withWallet(Membership $membership, ?Request $request): array
     {
@@ -153,7 +223,9 @@ class StartSubscription
             throw ValidationException::withMessages(['plan' => ['The wallet pays for the yearly plan.']]);
         }
 
-        $result = WalletPayments::buyMembership($membership, $user);
+        $this->releaseHeld($membership);
+
+        $result = WalletPayments::buyMembership($membership, $user, $request->input('promo_code'), $request);
         if (! $result['ok']) {
             throw ValidationException::withMessages(['method' => [[
                 'disabled' => 'Paying from the wallet is not available right now.',

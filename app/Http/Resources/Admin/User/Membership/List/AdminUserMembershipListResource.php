@@ -56,6 +56,7 @@ class AdminUserMembershipListResource extends JsonResource
             'loyalty_points' => (int) ($this->loyalty_points ?? 0),
             'email' => $this->email,
             'phone' => $this->phone,
+            'phone_verified' => $this->phone_verified_at !== null,
             'slug' => $this->slug,
             /* Only WHETHER the member skips the SMS code, and until when — the code is stored hashed and cannot be read back. */
             'otp_fixed_code' => $this->hasActiveFixedCode(),

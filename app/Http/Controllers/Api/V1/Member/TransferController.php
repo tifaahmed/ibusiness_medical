@@ -25,6 +25,10 @@ class TransferController extends Controller
 
         $found = MemberTransfers::find($data['phone'] ?? null, $data['card'] ?? null, $member->id);
 
+        if ($found !== null && ($data['kind'] ?? null) === 'points' && MemberTransfers::pointsFamilyOnly() && ! MemberTransfers::sameFamily($member->id, $found->id)) {
+            return response()->json(['success' => false, 'reason' => 'family_only', 'message' => 'Points can only be shared with your family.'], 422);
+        }
+
         return $found === null
             ? response()->json(['success' => false, 'reason' => 'not_found', 'message' => 'No member found.'], 404)
             : response()->json(['success' => true, 'data' => [
@@ -47,6 +51,7 @@ class TransferController extends Controller
         return response()->json(['success' => true, 'data' => [
             'enabled' => MemberTransfers::enabled(),
             'fee_percent' => MemberTransfers::feePercent(),
+            'points_family_only' => MemberTransfers::pointsFamilyOnly(),
             'kinds' => ['points' => MemberTransfers::kindEnabled('points'), 'wallet' => MemberTransfers::kindEnabled('wallet')],
             'transfers' => $rows->map(fn (WalletTransfer $t) => $this->present($t, $member))->all(),
         ]]);

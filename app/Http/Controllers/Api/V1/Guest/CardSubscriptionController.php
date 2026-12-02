@@ -45,6 +45,7 @@ class CardSubscriptionController extends Controller
             'return_url' => ['nullable', 'string', 'max:500'],
             'paymob_channel' => ['nullable', 'in:card,wallet'],
             'plan' => ['nullable', 'in:year,half,month'],
+            'promo_code' => ['nullable', 'string', 'max:60'],
         ]);
 
         try {
@@ -57,6 +58,8 @@ class CardSubscriptionController extends Controller
                 null,
                 $request,
             );
+        } catch (\App\Support\Promo\PromoRejected $exception) {
+            throw $exception;
         } catch (ValidationException $exception) {
             return response()->json(['message' => collect($exception->errors())->flatten()->first()], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (PaymobException $exception) {
@@ -74,7 +77,7 @@ class CardSubscriptionController extends Controller
             return response()->json(['message' => 'Something went wrong. Please try again.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
-        return response()->json(['data' => ['checkout_url' => $result['checkout_url'], 'client_secret' => $result['client_secret'], 'public_key' => $result['public_key'], 'form' => $result['form']]], Response::HTTP_CREATED);
+        return response()->json(['data' => ['checkout_url' => $result['checkout_url'], 'client_secret' => $result['client_secret'], 'public_key' => $result['public_key'], 'form' => $result['form'], 'paid' => $result['subscription']->status === MembershipSubscription::STATUS_ACCEPTED]], Response::HTTP_CREATED);
     }
 
     private function find(string $number): Membership

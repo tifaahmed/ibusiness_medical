@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'bad_national_id' => 'الرقم القومي لازم 14 رقم ويبدأ بـ 2 أو 3.',
+    'national_id_taken' => 'الرقم القومي ده متسجل على كارت تاني. كلّم خدمة العملاء.',
+    'password_guessable' => 'كلمة السر مينفعش تكون رقم موبايلك أو رقم كارتك أو حرف متكرر.',
+    'no_member_password' => 'الحساب ده لسه ملوش كلمة سر. ادخل بالكود.',
+    'staff_password' => 'كلمة سر حساب الإدارة بتتغير من لوحة التحكم.',
+    'member_password_wrong' => 'كلمة السر غلط.',
+
     // Shown when a signed-in account has no area it can be sent to (no admin
     // role and no membership page), so the session is ended and the visitor is
     // returned to the login screen.

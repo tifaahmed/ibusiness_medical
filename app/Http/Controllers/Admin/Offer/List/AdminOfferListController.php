@@ -45,6 +45,8 @@ class AdminOfferListController extends BaseController
             ->when(! empty($filters['offerable_type']), function ($q) use ($filters) {
                 $q->where('offerable_type', $filters['offerable_type']);
             })
+            ->when($filters['icafe'] === 'yes', fn ($q) => $q->where('show_on_icafe', true))
+            ->when($filters['icafe'] === 'no', fn ($q) => $q->where('show_on_icafe', false))
             ->latest()
             ->paginate($request->input('per_page', 15))->withQueryString();
 
@@ -62,6 +64,7 @@ class AdminOfferListController extends BaseController
         return [
             'search' => $request->input('search', ''),
             'offerable_type' => $request->input('offerable_type'),
+            'icafe' => in_array($request->input('icafe'), ['yes', 'no'], true) ? $request->input('icafe') : '',
         ];
     }
 }

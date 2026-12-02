@@ -51,6 +51,8 @@ class MembershipController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:190'],
             'gender' => ['sometimes', 'nullable', 'in:male,female'],
+            /* The sign-in password typed on the registration form. Optional here only for older app builds. */
+            'password' => ['sometimes', 'nullable', ...($user->canUseMemberPassword() ? \App\Support\MemberPassword::rules() : ['string'])],
         ]);
 
         try {
@@ -72,6 +74,10 @@ class MembershipController extends Controller
             ]);
 
             return response()->json(['message' => 'The card could not be created. Please try again.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        if (! empty($validated['password']) && $user->canUseMemberPassword()) {
+            $user->setMemberPassword($validated['password']);
         }
 
         if (! empty($validated['gender'])) {
@@ -132,6 +138,7 @@ class MembershipController extends Controller
             'plan' => ['nullable', Rule::in(['year', 'half', 'month'])],
             'use_points' => ['nullable', 'boolean'],
             'use_wallet' => ['nullable', 'boolean'],
+            'promo_code' => ['nullable', 'string', 'max:60'],
         ]);
 
         $membership = $user->memberships()->latest('id')->first();
@@ -144,9 +151,24 @@ class MembershipController extends Controller
             return response()->json(['message' => 'This subscription plan is not available right now.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        return response()->json(['data' => ['plan' => $plan['key'], 'months' => $plan['months']] + \App\Support\MembershipDiscounts::quote(
-            $user, (float) $plan['price'], (bool) ($validated['use_points'] ?? false), (bool) ($validated['use_wallet'] ?? false),
-        )]);
+        // A typed promo code is checked here too: points and the wallet are counted on the price AFTER it.
+        $price = (float) $plan['price'];
+        $promo = null;
+        if (filled($validated['promo_code'] ?? null)) {
+            $basket = \App\Support\Promo\PromoBaskets::membership(
+                $membership, $plan, $user, $request, (bool) ($validated['use_points'] ?? false), (bool) ($validated['use_wallet'] ?? false),
+                \App\Support\Referrals::pendingDiscount($membership, $plan['key']),
+            );
+            $result = \App\Support\PromoCodes::evaluate($validated['promo_code'], $basket);
+            $promo = \App\Support\PromoCodes::payload($result, $basket);
+            $price = max(0.0, round($price - $result->discount(), 2));
+        }
+
+        $quote = \App\Support\MembershipDiscounts::quote(
+            $user, $price, (bool) ($validated['use_points'] ?? false), (bool) ($validated['use_wallet'] ?? false),
+        );
+
+        return response()->json(['data' => ['plan' => $plan['key'], 'months' => $plan['months'], 'promo' => $promo] + $quote]);
     }
 
     public function subscribe(Request $request): JsonResponse
@@ -163,6 +185,7 @@ class MembershipController extends Controller
             /* Spent only on a press: points first (whole pounds), then the wallet, off the plan's price. */
             'use_points' => ['nullable', 'boolean'],
             'use_wallet' => ['nullable', 'boolean'],
+            'promo_code' => ['nullable', 'string', 'max:60'],
             'reference' => ['nullable', 'string', 'max:190'],
             'receipts' => ['nullable', 'array', 'max:10'],
             'receipts.*' => ['file', 'mimes:jpeg,png,jpg,webp,pdf'],
@@ -196,7 +219,7 @@ class MembershipController extends Controller
             ]);
 
             return response()->json(['message' => 'The payment page could not be opened. Please try again.'], Response::HTTP_BAD_GATEWAY);
-        } catch (ValidationException $exception) {
+        } catch (ValidationException|\App\Support\Promo\PromoRejected $exception) {
             throw $exception;
         } catch (Throwable $exception) {
             Log::error('Membership subscription failed.', [
@@ -211,6 +234,10 @@ class MembershipController extends Controller
             'data' => [
                 'subscription_id' => $result['subscription']->id,
                 'method' => $result['subscription']->method,
+                /* True when nothing is left to pay (a code, points or the wallet covered it all): the card is already extended. */
+                'paid' => $result['subscription']->status === MembershipSubscription::STATUS_ACCEPTED,
+                'promo_code' => $result['subscription']->promo_code,
+                'promo_discount' => (float) $result['subscription']->promo_discount,
                 'checkout_url' => $result['checkout_url'],
                 /* For the embedded card form (Paymob Pixel); the hosted page above is the fallback. */
                 'client_secret' => $result['client_secret'],

@@ -21,6 +21,7 @@ class AdminProductTypeEditResource extends JsonResource
             'id' => $this->id,
             'name' => $nameTranslations, // Return all translations as an object/array
             'slug' => $this->slug,
+            'show_on_icafe' => (bool) $this->show_on_icafe,
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
             'updated_at' => $this->updated_at?->format('Y-m-d H:i:s'),
         ];

@@ -35,6 +35,33 @@ final class MemberTransfers
     public const POINTS_ENABLED = 'loyalty_transfers_points_enabled';
     public const WALLET_ENABLED = 'loyalty_transfers_wallet_enabled';
 
+    /** The admin setting (default OFF = anyone): POINTS may be shared only inside the same family card. Wallet money is not affected. */
+    public const POINTS_FAMILY_ONLY = 'loyalty_transfers_points_family_only';
+
+    public static function pointsFamilyOnly(): bool
+    {
+        return (bool) SiteSettings::get(self::POINTS_FAMILY_ONLY, false);
+    }
+
+    /**
+     * Whether two members sit on the same family card: one is the primary and the other their relative, or both are
+     * relatives of one primary. A relative still waiting or rejected does not count.
+     */
+    public static function sameFamily(int $a, int $b): bool
+    {
+        $cards = fn (int $userId) => Membership::query()->where('user_id', $userId)->get(['id', 'member_type', 'parent_membership_id', 'approval_status'])
+            ->filter(fn (Membership $m) => ! $m->isRelative() || in_array($m->getRawOriginal('approval_status'), [null, \App\Enums\FamilyMember\ApprovalStatusEnum::APPROVED->value], true))
+            ->map(fn (Membership $m) => $m->isRelative() ? (int) $m->parent_membership_id : (int) $m->id)->filter()->all();
+
+        return array_intersect($cards($a), $cards($b)) !== [];
+    }
+
+    /** May these two move this kind between them? */
+    private static function allowedBetween(string $kind, int $from, int $to): bool
+    {
+        return $kind !== WalletTransfer::KIND_POINTS || ! self::pointsFamilyOnly() || self::sameFamily($from, $to);
+    }
+
     /** The admin setting: the share (0-100, default 50) of a transfer kept as a transfer fee, for points and wallet money alike. */
     public const FEE_PERCENT = 'loyalty_transfers_fee_percent';
 
@@ -102,7 +129,7 @@ final class MemberTransfers
 
     /**
      * @return array{ok: bool, reason: ?string, transfer?: WalletTransfer, duplicate?: bool}
-     *         reason: disabled | not_found | not_enough | too_many_open | bad_amount
+     *         reason: disabled | kind_disabled | not_found | family_only | not_enough | too_many_open | bad_amount
      */
     public static function request(User $from, ?string $phone, ?string $card, string $kind, float $amount, string $clientId, ?string $note): array
     {
@@ -117,6 +144,10 @@ final class MemberTransfers
         $to = self::find($phone, $card, $from->id);
         if ($to === null) {
             return ['ok' => false, 'reason' => 'not_found'];
+        }
+
+        if (! self::allowedBetween($kind, $from->id, $to->id)) {
+            return ['ok' => false, 'reason' => 'family_only'];
         }
 
         $amount = $kind === WalletTransfer::KIND_POINTS ? floor($amount) : round($amount, 2);
@@ -176,6 +207,11 @@ final class MemberTransfers
                 $transfer->forceFill(['status' => WalletTransfer::EXPIRED, 'responded_at' => now()])->save();
 
                 return ['ok' => false, 'reason' => 'not_open', 'transfer' => $transfer];
+            }
+
+            // A request that waited from before the rule was switched on obeys it too.
+            if (! self::allowedBetween($transfer->kind, $transfer->from_user_id, $transfer->to_user_id)) {
+                return ['ok' => false, 'reason' => 'family_only', 'transfer' => $transfer];
             }
 
             // Both members are locked in id order, so two transfers crossing each other cannot deadlock.

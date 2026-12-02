@@ -45,6 +45,8 @@ class AdminProductListController extends BaseController
                 });
             })
             ->when(! empty($filters['creator_id']), fn ($q) => $q->where('created_by', $filters['creator_id']))
+            ->when($filters['icafe'] === 'yes', fn ($q) => $q->where('show_on_icafe', true))
+            ->when($filters['icafe'] === 'no', fn ($q) => $q->where('show_on_icafe', false))
             ->latest()
             ->paginate($request->input('per_page', 15))->withQueryString();
 
@@ -85,6 +87,7 @@ class AdminProductListController extends BaseController
         return [
             'search' => $request->input('search', ''),
             'creator_id' => $request->filled('creator_id') ? (int) $request->input('creator_id') : null,
+            'icafe' => in_array($request->input('icafe'), ['yes', 'no'], true) ? $request->input('icafe') : '',
         ];
     }
 }

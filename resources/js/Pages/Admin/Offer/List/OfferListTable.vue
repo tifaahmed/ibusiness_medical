@@ -52,6 +52,7 @@
                       >
                         {{ getTranslatedName(offer.title) || '-' }}
                       </Link>
+                      <span v-if="offer.show_on_icafe" class="inline-flex items-center rounded-md border border-rose-500/50 bg-rose-500/15 text-rose-500 px-1.5 py-0.5 text-xs font-bold w-fit mt-1" title="Shown on the iCafe site">iCafe</span>
                       <!-- Show attached to on mobile (since column is hidden) -->
                       <div class="sm:hidden text-xs text-muted-foreground">
                         <span :class="[

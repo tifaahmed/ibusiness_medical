@@ -189,6 +189,7 @@ const props = defineProps({
       order_status: '',
       payment_type: '',
       kind: '',
+      icafe: '',
       hidden: '',
       created_from: '',
       created_to: ''
@@ -216,6 +217,7 @@ const filters = ref(props.filters || {
   order_status: '',
   payment_type: '',
   kind: '',
+  icafe: '',
   hidden: '',
   created_from: '',
   created_to: ''
@@ -334,6 +336,7 @@ const buildExportUrl = (extraParams = {}) => {
   if (f.order_status) params.set('order_status', f.order_status);
   if (f.payment_type) params.set('payment_type', f.payment_type);
   if (f.kind) params.set('kind', f.kind);
+  if (f.icafe) params.set('icafe', f.icafe);
   if (f.created_from) params.set('created_from', f.created_from);
   if (f.created_to) params.set('created_to', f.created_to);
   if (selectedColumns.value.length < allColumnKeys.value.length) {

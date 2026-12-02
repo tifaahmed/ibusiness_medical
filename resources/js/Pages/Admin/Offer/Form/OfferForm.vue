@@ -240,6 +240,15 @@
           </div>
         </div>
 
+        <!-- Show on the iCafe site -->
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" v-model="offerStore.form.show_on_icafe" class="mt-1 h-4 w-4" />
+          <span class="grid gap-0.5">
+            <span class="text-sm font-medium">Show on the iCafe site</span>
+            <span class="text-[11px] text-muted-foreground">On: this offer is sent to the iCafe storefront (icafe-next). Off by default.</span>
+          </span>
+        </label>
+
         <!-- Discount Preview -->
         <div v-if="discountPreview.hasDiscount" class="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-4">
           <div class="flex items-center justify-between">

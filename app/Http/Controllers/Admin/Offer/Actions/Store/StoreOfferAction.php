@@ -29,6 +29,7 @@ class StoreOfferAction
                 'phone' => $validated['phone'] ?? null,
                 'price' => $validated['price'] ?? null,
                 'old_price' => $validated['old_price'] ?? null,
+                'show_on_icafe' => (bool) ($validated['show_on_icafe'] ?? false),
                 'created_by' => Auth::id(),
             ]);
 

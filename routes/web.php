@@ -467,6 +467,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::middleware('permission:create membership card patches|create own membership card patches|create partner membership card patches')->group(function () {
         Route::post('/admin/membership-card-patches/{card}/pdf', AdminMembershipCardUploadPdfController::class)->name('admin.membership-card-patches.upload-pdf');
         Route::post('/admin/membership-card-patches/{card}/sheet', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'save'])->name('admin.membership-card-patches.sheet.save');
+        Route::post('/admin/membership-card-patches/{card}/sheet-templates', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'storeTemplate'])->name('admin.membership-card-patches.sheet.templates.store');
+        Route::delete('/admin/membership-card-patches/{card}/sheet-templates/{template}', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'destroyTemplate'])->name('admin.membership-card-patches.sheet.templates.destroy');
         Route::delete('/admin/membership-card-patches/{card}', AdminMembershipCardDeleteController::class)->name('admin.membership-card-patches.destroy');
     });
 
@@ -561,6 +563,20 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::post('/admin/user/membership/{user}/referral', [\App\Http\Controllers\Admin\MemberReferralEntryController::class, 'store'])->whereNumber('user')->middleware('permission:manage memberships')->name('admin.member.referral.store');
         /* Referrals: who brought whom, who paid, what each side got. Read only. */
         Route::get('/admin/referrals', [\App\Http\Controllers\Admin\ReferralController::class, 'index'])->middleware('permission:manage memberships')->name('admin.referrals.index');
+        /* Promo codes: the codes, the main switch, who used them and every refused try. */
+        Route::middleware('permission:manage promo codes')->prefix('admin/promo-codes')->name('admin.promo-codes.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\PromoCodeController::class, 'index'])->name('index');
+            Route::get('/create', [\App\Http\Controllers\Admin\PromoCodeController::class, 'create'])->name('create');
+            Route::get('/export', [\App\Http\Controllers\Admin\PromoCodeController::class, 'export'])->name('export');
+            Route::post('/', [\App\Http\Controllers\Admin\PromoCodeController::class, 'store'])->name('store');
+            Route::post('/enabled', [\App\Http\Controllers\Admin\PromoCodeController::class, 'enabled'])->name('enabled');
+            Route::get('/{promoCode}', [\App\Http\Controllers\Admin\PromoCodeController::class, 'show'])->whereNumber('promoCode')->name('show');
+            Route::get('/{promoCode}/edit', [\App\Http\Controllers\Admin\PromoCodeController::class, 'edit'])->whereNumber('promoCode')->name('edit');
+            Route::put('/{promoCode}', [\App\Http\Controllers\Admin\PromoCodeController::class, 'update'])->whereNumber('promoCode')->name('update');
+            Route::post('/{promoCode}/toggle', [\App\Http\Controllers\Admin\PromoCodeController::class, 'toggle'])->whereNumber('promoCode')->name('toggle');
+            Route::delete('/{promoCode}', [\App\Http\Controllers\Admin\PromoCodeController::class, 'destroy'])->whereNumber('promoCode')->name('destroy');
+        });
+
         /* Everything an admin gave or took (loyalty points + wallet money): its own page, apart from /admin/loyalty. */
         Route::get('/admin/points-wallet-log', [\App\Http\Controllers\Admin\LoyaltyAdjustmentLogController::class, 'index'])->middleware('permission:manage memberships')->name('admin.points-wallet-log');
         // Extra physical / soft cards of ONE member (primary or relative): same number or a different one.

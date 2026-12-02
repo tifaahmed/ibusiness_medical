@@ -19,6 +19,7 @@ class AdminProductTypeListResource extends JsonResource
             // All translations, so the table can show the Arabic and English names side by side.
             'name' => $this->getTranslations('name'),
             'slug' => $this->slug,
+            'show_on_icafe' => (bool) $this->show_on_icafe,
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
             'updated_at' => $this->updated_at?->format('Y-m-d H:i:s'),
         ];
