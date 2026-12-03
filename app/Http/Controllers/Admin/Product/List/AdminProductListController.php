@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\CreatorScoped;
 use App\Http\Controllers\Controller as BaseController;
 use App\Http\Resources\Admin\Product\List\AdminProductListCollection;
 use App\Models\Product;
+use App\Models\ProductType;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -76,6 +77,9 @@ class AdminProductListController extends BaseController
             'filters' => $filters,
             'creatorOptions' => $creatorOptions,
             'canFilterByCreator' => ! $this->scopesToCreator(),
+            'productTypes' => ProductType::orderBy('id')->get()
+                ->map(fn (ProductType $type) => ['value' => $type->id, 'label' => $type->name])
+                ->all(),
         ]);
     }
 

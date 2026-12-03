@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources\Admin\Product\Show;
 
+use App\Http\Resources\Admin\Concerns\ResolvesTranslations;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class AdminProductShowResource extends JsonResource
 {
+    use ResolvesTranslations;
+
     /**
      * Transform the resource into an array.
      *
@@ -14,26 +17,11 @@ class AdminProductShowResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        // Rows written before the translatable inputs hold a bare string, not
-        // a locale map — getTranslations() then answers an empty array, which
-        // would blank the field out. Fall back to showing the raw value in
-        // both slots so nothing disappears.
-        $translations = function (string $field): array {
-            $stored = $this->getTranslations($field);
-            if ($stored !== []) {
-                return $stored;
-            }
-
-            $raw = trim((string) $this->getRawOriginal($field));
-
-            return $raw !== '' ? ['ar' => $raw, 'en' => $raw] : [];
-        };
-
         return [
             'id' => $this->id,
-            'name' => $translations('name'),
-            'short_subject' => $translations('short_subject'),
-            'description' => $translations('description'),
+            'name' => $this->translationMap('name'),
+            'short_subject' => $this->translationMap('short_subject'),
+            'description' => $this->translationMap('description'),
             'slug' => $this->slug,
             'old_price' => $this->old_price,
             'new_price' => $this->new_price,
@@ -47,6 +35,18 @@ class AdminProductShowResource extends JsonResource
             'points_max' => $this->points_max,
             'admin_note' => $this->admin_note,
             'banner_config' => $this->banner_config,
+            'show_on_icafe' => (bool) $this->show_on_icafe,
+            'points_cap' => $this->pointsCap(),
+            'meta_title' => $this->translationMap('meta_title'),
+            'meta_description' => $this->translationMap('meta_description'),
+            'meta_keywords' => $this->translationMap('meta_keywords'),
+            'canonical_url' => $this->canonical_url,
+            'og_image' => $this->getFirstMediaUrl('og_image'),
+            'store' => $this->whenLoaded('store', fn () => $this->store ? [
+                'id' => $this->store->id,
+                'title' => $this->store->title,
+                'slug' => $this->store->slug,
+            ] : null),
             'large_image' => $this->getFirstMediaUrl('large_image'),
             'small_image' => $this->getFirstMediaUrl('small_image'),
             'gallery' => $this->gallery,

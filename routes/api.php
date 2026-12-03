@@ -413,6 +413,8 @@ Route::prefix('v1')
                     ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.categories');
                 Route::get('/icafe/otp', [\App\Http\Controllers\Api\V1\Partner\IcafeCatalogController::class, 'otp'])
                     ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.otp');
+                Route::get('/icafe/orders', [\App\Http\Controllers\Api\V1\Partner\IcafeCatalogController::class, 'orders'])
+                    ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.orders');
                 Route::get('/icafe/offers', [\App\Http\Controllers\Api\V1\Partner\IcafeCatalogController::class, 'offers'])
                     ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.offers');
 
