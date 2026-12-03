@@ -31,8 +31,9 @@
             <div class="p-3">
               <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="md:col-span-2 space-y-3">
-                  <div v-if="translationPairs(product.name).length">
+                  <div>
                     <label class="text-xs font-medium text-muted-foreground">Name</label>
+                    <p v-if="!translationPairs(product.name).length" class="mt-0.5 text-sm value-muted">{{ EMPTY }}</p>
                     <div class="mt-0.5 space-y-1">
                       <p
                         v-for="pair in translationPairs(product.name)"
@@ -45,8 +46,9 @@
                       </p>
                     </div>
                   </div>
-                  <div v-if="translationPairs(product.short_subject).length">
+                  <div>
                     <label class="text-xs font-medium text-muted-foreground">Short Description</label>
+                    <p v-if="!translationPairs(product.short_subject).length" class="mt-0.5 text-sm value-muted">{{ EMPTY }}</p>
                     <div class="mt-0.5 space-y-1">
                       <p
                         v-for="pair in translationPairs(product.short_subject)"
@@ -59,8 +61,9 @@
                       </p>
                     </div>
                   </div>
-                  <div v-if="descriptionPairs.length">
+                  <div>
                     <label class="text-xs font-medium text-muted-foreground">Description</label>
+                    <p v-if="!descriptionPairs.length" class="mt-0.5 text-sm value-muted">{{ EMPTY }}</p>
                     <div class="mt-0.5 space-y-2">
                       <div
                         v-for="pair in descriptionPairs"
@@ -78,21 +81,21 @@
                     </div>
                   </div>
                   <div class="flex gap-4 flex-wrap">
-                    <div v-if="product.new_price">
+                    <div>
                       <label class="text-xs font-medium text-muted-foreground">New Price</label>
-                      <p class="text-sm font-semibold mt-0.5 value-positive">{{ formatPrice(product.new_price) }}</p>
+                      <p class="text-sm font-semibold mt-0.5 value-positive">{{ formatPrice(product.new_price) || EMPTY }}</p>
                     </div>
-                    <div v-if="product.old_price">
+                    <div>
                       <label class="text-xs font-medium text-muted-foreground">Old Price</label>
-                      <p class="text-sm font-medium mt-0.5 value-muted line-through">{{ formatPrice(product.old_price) }}</p>
+                      <p class="text-sm font-medium mt-0.5 value-muted" :class="{ 'line-through': product.old_price }">{{ formatPrice(product.old_price) || EMPTY }}</p>
                     </div>
-                    <div v-if="product.cost_price !== null && product.cost_price !== undefined && product.cost_price !== ''">
+                    <div>
                       <label class="text-xs font-medium text-muted-foreground">Cost Price</label>
-                      <p class="text-sm font-medium mt-0.5">{{ formatPrice(product.cost_price) }}</p>
+                      <p class="text-sm font-medium mt-0.5">{{ formatPrice(product.cost_price) || EMPTY }}</p>
                     </div>
-                    <div v-if="product.profit_price !== null && product.profit_price !== undefined && product.profit_price !== ''">
+                    <div>
                       <label class="text-xs font-medium text-muted-foreground">Profit Price</label>
-                      <p class="text-sm font-medium mt-0.5 value-positive">{{ formatPrice(product.profit_price) }}</p>
+                      <p class="text-sm font-medium mt-0.5" :class="formatPrice(product.profit_price) ? 'value-positive' : 'value-muted'">{{ formatPrice(product.profit_price) || EMPTY }}</p>
                     </div>
                   </div>
                   <div v-if="product.product_type">
@@ -141,6 +144,53 @@
                     />
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div v-for="card in infoCards" :key="card.title" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm min-w-0">
+              <div class="p-3 border-b border-border">
+                <h2 class="text-lg font-semibold">{{ card.title }}</h2>
+              </div>
+              <dl class="p-3 space-y-2">
+                <div v-for="row in card.rows" :key="row.label" class="flex flex-wrap items-start justify-between gap-2">
+                  <dt class="text-xs font-medium text-muted-foreground">{{ row.label }}</dt>
+                  <dd class="text-sm min-w-0 max-w-full break-words text-end">
+                    <span v-if="row.chip" class="chip" :class="row.chip">{{ row.value }}</span>
+                    <Link v-else-if="row.link && row.value" :href="row.link" class="underline" dir="auto">{{ row.value }}</Link>
+                    <span v-else-if="row.value" dir="auto">{{ row.value }}</span>
+                    <span v-else class="value-muted">{{ EMPTY }}</span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
+          <div class="bg-card text-card-foreground rounded-xl border border-border shadow-sm">
+            <div class="p-3 border-b border-border">
+              <h2 class="text-lg font-semibold">SEO</h2>
+            </div>
+            <div class="p-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="md:col-span-2 space-y-3 min-w-0">
+                <div v-for="field in seoFields" :key="field.label">
+                  <label class="text-xs font-medium text-muted-foreground">{{ field.label }}</label>
+                  <p v-if="!field.pairs.length" class="mt-0.5 text-sm value-muted">{{ EMPTY }}</p>
+                  <p v-for="pair in field.pairs" :key="pair.lang" class="mt-0.5 text-sm break-words" :dir="pair.lang === 'AR' ? 'rtl' : 'ltr'">
+                    <span class="chip chip-neutral me-1">{{ pair.lang }}</span>
+                    {{ pair.text }}
+                  </p>
+                </div>
+                <div>
+                  <label class="text-xs font-medium text-muted-foreground">Canonical URL</label>
+                  <p v-if="product.canonical_url" class="mt-0.5 text-sm break-all" dir="ltr">{{ product.canonical_url }}</p>
+                  <p v-else class="mt-0.5 text-sm value-muted">{{ EMPTY }}</p>
+                </div>
+              </div>
+              <div>
+                <label class="text-xs font-medium text-muted-foreground">Share Image</label>
+                <img v-if="product.og_image" :src="product.og_image" alt="Share image" class="mt-1 w-full rounded-lg border border-border object-cover cursor-zoom-in" @click="openLightbox(product.og_image)" />
+                <p v-else class="mt-0.5 text-sm value-muted">Not uploaded (the product picture is used)</p>
               </div>
             </div>
           </div>
@@ -220,6 +270,7 @@ const props = defineProps({
 const page = usePage();
 const activeTab = ref('details');
 const canViewVisitors = computed(() => (page.props.authUserPermissions || []).includes('view visitors'));
+const canViewStores = computed(() => ['manage stores', 'manage own stores', 'view stores'].some((name) => (page.props.authUserPermissions || []).includes(name)));
 const locale = page.props.locale || 'ar';
 
 const getTranslatedName = (name) => {
@@ -258,8 +309,67 @@ const descriptionPairs = computed(() =>
   translationPairs(props.product.description).filter((pair) => !isBlankHtml(pair.text))
 );
 
+const EMPTY = 'Not filled';
+
+const flag = (label, on) => ({ label, value: on ? 'Yes' : 'No', chip: on ? 'chip-positive' : 'chip-neutral' });
+
+const infoCards = computed(() => {
+  const p = props.product;
+  const banner = p.banner_config || {};
+
+  return [
+    {
+      title: 'Record',
+      rows: [
+        { label: 'ID', value: p.id },
+        { label: 'Slug', value: p.slug },
+        {
+          label: 'Store',
+          value: p.store ? getTranslatedName(p.store.title) : '',
+          link: p.store?.slug && canViewStores.value ? route('admin.store.show', p.store.slug) : null,
+        },
+        { label: 'Created by', value: p.creator ? [p.creator.name, p.creator.email].filter(Boolean).join(' · ') : '' },
+        { label: 'Created at', value: p.created_at },
+        { label: 'Updated at', value: p.updated_at },
+      ],
+    },
+    {
+      title: 'Selling & visibility',
+      rows: [
+        flag('Visible in the shop', p.is_visible),
+        flag('Product page opens', p.is_accessible),
+        flag('Can be bought', p.is_purchasable),
+        flag('Shown on iCafe', p.show_on_icafe),
+        flag('Accepts loyalty points', p.points_payable),
+        { label: 'Own points limit', value: p.points_max },
+        { label: 'Points limit applied', value: p.points_payable ? (p.points_cap ?? 'No limit') : 'Points not accepted' },
+      ],
+    },
+    {
+      title: 'Banner',
+      rows: [
+        flag('Banner on', banner.enabled),
+        { label: 'Message (AR)', value: banner.message_ar },
+        { label: 'Message (EN)', value: banner.message_en },
+        { label: 'Text colour', value: banner.text_color },
+        { label: 'Background colour', value: banner.bg_color },
+        { label: 'Shadow colour', value: banner.shadow_color },
+        { label: 'Font size', value: banner.font_size },
+        { label: 'Angle', value: banner.angle },
+        { label: 'Days', value: banner.days },
+      ],
+    },
+  ];
+});
+
+const seoFields = computed(() => [
+  { label: 'Search title', pairs: translationPairs(props.product.meta_title) },
+  { label: 'Search description', pairs: translationPairs(props.product.meta_description) },
+  { label: 'Keywords', pairs: translationPairs(props.product.meta_keywords) },
+]);
+
 const formatPrice = (price) => {
-  if (price === null || price === undefined) return '';
+  if (price === null || price === undefined || price === '') return '';
   return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 }).format(price);
 };
 
@@ -280,6 +390,7 @@ const lightboxImages = computed(() => {
   const main = [
     props.product.large_image ? { url: props.product.large_image, alt: `${name} — large image` } : null,
     props.product.small_image ? { url: props.product.small_image, alt: `${name} — small image` } : null,
+    props.product.og_image ? { url: props.product.og_image, alt: `${name} — share image` } : null,
   ].filter(Boolean);
 
   return [...main, ...galleryImages.value];

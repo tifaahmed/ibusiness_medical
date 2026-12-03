@@ -28,6 +28,11 @@ trait ResolvesTranslations
 
         $raw = trim((string) $this->getRawOriginal($field));
 
-        return $raw !== '' ? ['ar' => $raw, 'en' => $raw] : [];
+        // `{"ar":null}` is an empty locale map, not an old bare string.
+        if ($raw === '' || is_array(json_decode($raw, true))) {
+            return [];
+        }
+
+        return ['ar' => $raw, 'en' => $raw];
     }
 }

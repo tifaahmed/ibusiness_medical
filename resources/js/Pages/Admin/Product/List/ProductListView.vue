@@ -3,8 +3,8 @@
     <div class="flex flex-col h-full lg:h-auto w-full max-w-full overflow-x-hidden">
       <div class="flex-shrink-0 space-y-2 sm:space-y-3 md:space-y-4 p-2 sm:p-3 md:p-4 lg:p-6 pb-2 sm:pb-3 md:pb-4 lg:pb-4 w-full max-w-full overflow-hidden">
         <div class="bg-card text-card-foreground flex flex-col gap-2 sm:gap-3 md:gap-4 rounded-xl border border-border py-2 sm:py-3 md:py-4 shadow-sm overflow-hidden w-full max-w-full">
-          <div class="flex flex-row items-center justify-between py-2 px-3 sm:px-4 md:px-6 w-full overflow-hidden gap-2 sm:gap-4">
-            <div class="leading-none font-semibold min-w-0 flex-1">
+          <div class="flex flex-row flex-wrap items-center justify-between py-2 px-3 sm:px-4 md:px-6 w-full overflow-hidden gap-2 sm:gap-4">
+            <div class="leading-none font-semibold min-w-[13rem] flex-1">
               <div class="title-golden min-w-0 flex items-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="title-icon sm:w-6 sm:h-6 flex-shrink-0">
                   <path d="m7.5 4.27 9 5.15"></path>
@@ -15,7 +15,17 @@
                 <span class="text-sm sm:text-base truncate block min-w-0">Products Management</span>
               </div>
             </div>
-            <div v-if="canWrite" class="flex items-center gap-2 flex-shrink-0">
+            <div v-if="canWrite" class="flex flex-wrap items-center gap-2 min-w-0">
+              <button
+                type="button"
+                class="inline-flex min-w-20 items-center cursor-pointer justify-center gap-1.5 rounded-md border border-border text-xs sm:text-sm font-semibold h-8 sm:h-9 px-3"
+                :class="selecting ? 'chip-warning' : 'hover:bg-muted'"
+                :aria-pressed="selecting"
+                @click="toggleMode"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="m9 12 2 2 4-4"></path></svg>
+                {{ selecting ? 'إنهاء التحديد' : 'تحديد' }}
+              </button>
               <ProductEnglishBulkDialog />
               <ProductBulkSeoDialog />
               <Link
@@ -45,7 +55,7 @@
       </div>
 
       <div class="flex-1 min-h-0 lg:flex-none w-full max-w-full px-2 sm:px-3 md:px-4 lg:px-6 pb-2 sm:pb-3 md:pb-4 lg:pb-6 overflow-hidden lg:overflow-visible">
-        <ProductListTable :products="products" />
+        <ProductListTable :products="products" :product-types="productTypes" />
       </div>
     </div>
   </ProductLayout>
@@ -58,6 +68,7 @@ import ProductListFilterContent from "./ProductListFilterContent.vue";
 import ProductListTable from "./ProductListTable.vue";
 import ProductBulkSeoDialog from "./ProductBulkSeoDialog.vue";
 import ProductEnglishBulkDialog from "./ProductEnglishBulkDialog.vue";
+import { useProductSelection } from "./useProductSelection";
 import { Link } from "@inertiajs/vue3";
 import { ref } from "vue";
 import { usePermissions } from '@/composables/usePermissions';
@@ -88,8 +99,14 @@ const props = defineProps({
   canFilterByCreator: {
     type: Boolean,
     default: true
+  },
+  productTypes: {
+    type: Array,
+    default: () => []
   }
 });
+
+const { selecting, toggleMode } = useProductSelection();
 
 const filters = ref(props.filters || { search: '', creator_id: null });
 </script>

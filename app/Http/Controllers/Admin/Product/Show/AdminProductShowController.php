@@ -30,7 +30,7 @@ class AdminProductShowController extends BaseController
      */
     public function __invoke(Request $request, string $product): Response
     {
-        $product = Product::with(['tags', 'productType', 'creator:id,name,email'])
+        $product = Product::with(['tags', 'productType', 'store:id,title,slug', 'creator:id,name,email'])
             ->where('slug', $product)
             ->firstOrFail();
         $this->assertOwns($product);

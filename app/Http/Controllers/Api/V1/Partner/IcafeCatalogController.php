@@ -105,6 +105,41 @@ class IcafeCatalogController extends Controller
         ], 'generated_at' => now()->toAtomString()]);
     }
 
+    /**
+     * Orders placed from the iCafe site (source = "icafe"), newest first, for iCafe's dashboard to DISPLAY.
+     * Read-only. Never sent: ip address, user agent, payment gateway ids, internal admin marks.
+     */
+    public function orders(): JsonResponse
+    {
+        $orders = \App\Models\Order::query()
+            ->where('source', 'icafe')
+            ->with('products')
+            ->latest('id')
+            ->limit(500)
+            ->get()
+            ->map(fn ($o) => [
+                'id' => $o->id,
+                'order_code' => $o->order_code,
+                'customer_full_name' => $o->customer_full_name,
+                'customer_phone' => $o->customer_phone,
+                'customer_governorate' => $o->customer_governorate,
+                'customer_city' => $o->customer_city,
+                'customer_address' => $o->customer_address,
+                'notes' => $o->notes,
+                'total_amount' => (float) $o->total_amount,
+                'delivery_price' => (float) $o->delivery_price,
+                'payment_type' => $o->payment_type,
+                'payment_status' => $o->payment_status,
+                'delivery_status' => $o->delivery_status,
+                'order_status' => $o->order_status,
+                'items_count' => $o->products->count(),
+                'created_at' => optional($o->created_at)->toAtomString(),
+                'updated_at' => optional($o->updated_at)->toAtomString(),
+            ])->values();
+
+        return response()->json(['data' => $orders, 'generated_at' => now()->toAtomString()]);
+    }
+
     public function offers(): JsonResponse
     {
         $offers = Offer::query()

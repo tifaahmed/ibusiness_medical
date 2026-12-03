@@ -153,7 +153,7 @@ class Sales extends Model implements HasMedia
 
         $raw = trim((string) $this->getRawOriginal('name'));
 
-        return $raw === '' ? [] : ['en' => $raw, 'ar' => $raw];
+        return $raw === '' || is_array(json_decode($raw, true)) ? [] : ['en' => $raw, 'ar' => $raw];
     }
 
     /**

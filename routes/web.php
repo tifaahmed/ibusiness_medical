@@ -183,6 +183,7 @@ use App\Http\Controllers\Admin\PartnerOffer\Update\AdminPartnerOfferUpdateContro
 use App\Http\Controllers\Admin\PartnerOfferRequest\Delete\AdminPartnerOfferRequestDeleteController;
 use App\Http\Controllers\Admin\PartnerOfferRequest\List\AdminPartnerOfferRequestListController;
 use App\Http\Controllers\Admin\PartnerOfferRequest\Show\AdminPartnerOfferRequestShowController;
+use App\Http\Controllers\Admin\Product\BulkUpdate\AdminProductBulkUpdateController;
 use App\Http\Controllers\Admin\Product\Create\AdminProductCreateController;
 use App\Http\Controllers\Admin\Product\Delete\AdminProductDeleteController;
 use App\Http\Controllers\Admin\Product\Edit\AdminProductEditController;
@@ -1012,6 +1013,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::post('/admin/product/english/bulk/begin', [AdminProductEnglishBulkController::class, 'begin'])->name('admin.product.english.bulk.begin');
         Route::post('/admin/product/english/bulk/step', [AdminProductEnglishBulkController::class, 'step'])->name('admin.product.english.bulk.step');
         Route::post('/admin/product/{product}/english/fix', AdminProductEnglishFixController::class)->name('admin.product.english.fix');
+        // One field changed on the rows ticked in the list.
+        Route::post('/admin/product/bulk-update', AdminProductBulkUpdateController::class)
+            ->middleware('throttle:30,1,admin.product.bulk-update')->name('admin.product.bulk-update');
         Route::get('/admin/product/{product}/edit', AdminProductEditController::class)->name('admin.product.edit');
         Route::put('/admin/product/{product}', AdminProductUpdateController::class)->name('admin.product.update');
         Route::delete('/admin/product/{product}', AdminProductDeleteController::class)->name('admin.product.destroy');

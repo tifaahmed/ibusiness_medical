@@ -1,11 +1,23 @@
 <template>
   <div class="bg-card text-card-foreground flex flex-col gap-4 rounded-xl border border-border py-4 shadow-sm">
+    <ProductBulkBar v-if="isSelecting" :page-ids="pageIds" :product-types="productTypes" />
+
     <div v-if="products?.data?.length > 0" class="p-0">
       <div class="overflow-x-auto">
         <div class="relative w-full overflow-x-auto">
           <table class="w-full caption-bottom text-sm min-w-full">
             <thead class="[&_tr]:border-b [&_tr]:border-border">
               <tr class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors border-border">
+                <th v-if="isSelecting" class="h-10 w-10 px-3 text-center align-middle">
+                  <input
+                    type="checkbox"
+                    class="h-5 w-5 accent-primary cursor-pointer align-middle"
+                    :checked="allOnPage"
+                    :indeterminate.prop="someOnPage"
+                    @change="setMany(pageIds, !allOnPage)"
+                    aria-label="تحديد كل الصفحة"
+                  />
+                </th>
                 <th class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap min-w-[280px]">
                   Name (English)
                 </th>
@@ -40,7 +52,18 @@
                 v-for="product in products.data"
                 :key="product.id"
                 class="data-[state=selected]:bg-muted border-b border-border transition-colors hover:bg-muted/50"
+                :class="isSelecting ? 'cursor-pointer select-none' : ''"
+                :data-state="isSelecting && selectedIds.includes(product.id) ? 'selected' : null"
+                @click.capture="onRowClick($event, product.id)"
               >
+                <td v-if="isSelecting" class="w-10 px-3 text-center align-middle">
+                  <input
+                    type="checkbox"
+                    class="h-5 w-5 accent-primary pointer-events-none align-middle"
+                    :checked="selectedIds.includes(product.id)"
+                    :aria-label="nameIn(product.name, 'en') || nameIn(product.name, 'ar')"
+                  />
+                </td>
                 <td class="p-2 align-middle whitespace-nowrap">
                   <div class="flex items-center gap-3">
                     <img
@@ -65,7 +88,7 @@
                       >
                         {{ nameIn(product.name, 'en') || '-' }}
                       </Link>
-                      <span v-if="product.show_on_icafe" class="inline-flex items-center rounded-md border border-rose-500/50 bg-rose-500/15 text-rose-500 px-1.5 py-0.5 text-xs font-bold w-fit mt-1" title="Shown on the iCafe site">iCafe</span>
+                      <span v-if="product.show_on_icafe" class="chip chip-info w-fit mt-1" title="Shown on the iCafe site">iCafe</span>
                       <p v-if="nameIn(product.short_subject, 'en')" dir="ltr" class="text-xs text-muted-foreground truncate max-w-[250px]">
                         {{ nameIn(product.short_subject, 'en') }}
                       </p>
@@ -258,6 +281,8 @@
 <script setup>
 import Pagination from "@/Pages/_components/Pagination.vue";
 import PerPageSelect from '@/Components/ui/PerPageSelect.vue';
+import ProductBulkBar from "./ProductBulkBar.vue";
+import { useProductSelection } from "./useProductSelection";
 import { Link, router, usePage } from "@inertiajs/vue3";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useNotification } from "@/composables/useNotification";
@@ -273,8 +298,26 @@ const props = defineProps({
   products: {
     type: Object,
     required: true
+  },
+  productTypes: {
+    type: Array,
+    default: () => []
   }
 });
+
+const { selecting, selectedIds, setMany, toggleRow } = useProductSelection();
+const isSelecting = computed(() => canWrite.value && selecting.value);
+const pageIds = computed(() => (props.products?.data || []).map((p) => p.id));
+const allOnPage = computed(() => pageIds.value.length > 0 && pageIds.value.every((id) => selectedIds.value.includes(id)));
+const someOnPage = computed(() => !allOnPage.value && pageIds.value.some((id) => selectedIds.value.includes(id)));
+
+// While selecting, a click anywhere on the row ticks it: links and row buttons stay quiet.
+const onRowClick = (event, id) => {
+  if (!isSelecting.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  toggleRow(id, pageIds.value, event.shiftKey);
+};
 
 const page = usePage();
 const locale = page.props.locale || 'ar';
