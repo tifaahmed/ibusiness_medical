@@ -33,6 +33,8 @@ class AdminCardTemplateBackController extends Controller
             'back_qr' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp'],
             'qrcode.value' => ['nullable', 'string', 'max:500'],
             'qrcode.mode' => ['nullable', 'in:url,image'],
+            'qrcode.padding' => ['nullable', 'numeric', 'between:0,0.3'],
+            'qrcode.corners' => ['nullable', 'in:sharp,rounded'],
         ];
         foreach (['logo', 'slogan', 'title', 'website', 'qrcode'] as $key) {
             $rules["{$key}.visible"] = ['required', 'boolean'];
@@ -64,6 +66,8 @@ class AdminCardTemplateBackController extends Controller
             // already stored, a fresh upload, or nothing.
             $clean['hidden'] = (bool) ($clean['hidden'] ?? false);
             $clean['qrcode']['mode'] = $clean['qrcode']['mode'] ?? 'url';
+            $clean['qrcode']['padding'] = (float) ($clean['qrcode']['padding'] ?? 0.08);
+            $clean['qrcode']['corners'] = $clean['qrcode']['corners'] ?? 'sharp';
             $clean['qrcode']['image'] = $cardTemplate->back_settings['qrcode']['image'] ?? null;
             if ($request->hasFile('back_qr')) {
                 $clean['qrcode']['image'] = 'storage/'.$request->file('back_qr')->store('card-templates', 'public');

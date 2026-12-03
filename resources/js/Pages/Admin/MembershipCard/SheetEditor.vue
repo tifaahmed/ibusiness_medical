@@ -12,6 +12,9 @@
         <div class="flex flex-wrap gap-2">
           <Link :href="route('admin.membership-card-patches.show', card.id)" class="inline-flex h-10 items-center rounded-md border border-border px-3 text-sm hover:bg-muted" data-testid="sheet-back">← {{ t.back || 'Back to the batch' }}</Link>
           <button type="button" class="h-10 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" data-testid="sheet-reset" @click="resetAll">{{ t.reset || 'Back to the standard layout' }}</button>
+          <button type="button" :disabled="exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer" data-testid="sheet-export" :title="'Builds the PDF from what is on the screen (saved or not), keeps a copy on the server and shows where it is'" @click="exportTest">
+            {{ exporting ? `Exporting… ${exportProgress}%` : 'Export test PDF' }}
+          </button>
           <button type="button" :disabled="saving || !dirty || !canSave" :title="canSave ? '' : (t.no_permission || 'You can view the layout but not save it')" class="h-10 min-w-[8rem] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50 cursor-pointer" data-testid="sheet-save" @click="save">
             {{ saving ? (t.saving || 'Saving…') : (t.save || 'Save layout') }}
           </button>
@@ -199,6 +202,35 @@
       </div>
       <p v-if="error" class="panel-danger p-2 text-sm">{{ error }}</p>
     </div>
+    <div v-if="exportPreview" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3" data-testid="sheet-export-preview" @click.self="closeExportPreview">
+      <div class="w-full max-w-4xl max-h-[95vh] flex flex-col rounded-xl bg-card text-card-foreground shadow-xl">
+        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
+          <h2 class="text-sm font-semibold truncate">Test PDF · {{ exportPreview.name }}</h2>
+          <button type="button" class="text-muted-foreground hover:text-foreground" @click="closeExportPreview">✕</button>
+        </div>
+        <div class="px-4 pt-3 space-y-2 text-xs">
+          <p class="text-muted-foreground" data-testid="sheet-export-note">
+            <template v-if="exportPreview.reused">Nothing has changed since this file was made{{ exportPreview.created_at ? ` (${exportPreview.created_at.replace('T', ' ').slice(0, 16)})` : '' }}, so it is shown again and no new PDF was built. Change the layout, the design or a number and press Export again to make a new one.</template>
+            <template v-else>Built from the layout on this screen, saved or not. A copy is kept on the server, in a private folder. Nothing is downloaded until you press Download.</template>
+          </p>
+          <div class="grid gap-1 sm:grid-cols-[6rem_1fr]">
+            <span class="text-muted-foreground">Folder</span>
+            <code class="break-all font-mono" dir="ltr" data-testid="sheet-export-folder">{{ exportPreview.folder }}</code>
+            <span class="text-muted-foreground">File name</span>
+            <code class="break-all font-mono" dir="ltr" data-testid="sheet-export-name">{{ exportPreview.name }}</code>
+            <span class="text-muted-foreground">Full path</span>
+            <code class="break-all font-mono" dir="ltr" data-testid="sheet-export-path">{{ exportPreview.path }}</code>
+          </div>
+        </div>
+        <div class="flex-1 min-h-0 p-3">
+          <iframe :src="exportPreview.url" title="Test PDF preview" class="w-full h-[60vh] rounded-md border border-border bg-white"></iframe>
+        </div>
+        <div class="flex justify-end gap-2 px-4 py-3 border-t border-border">
+          <button type="button" class="h-9 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" @click="closeExportPreview">Close</button>
+          <button type="button" data-testid="sheet-export-download" class="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer" @click="downloadExportPreview">Download {{ exportPreview.name }}</button>
+        </div>
+      </div>
+    </div>
   </AppLayout>
 </template>
 
@@ -209,6 +241,7 @@ import { AppLayout } from '@/Pages/Admin/Layout/Layout.js';
 import CardPreview from './_components/CardPreview.vue';
 import { cardPrintedNumber, loadImage } from './_components/cardRenderer.js';
 import { PAGE_W, PAGE_H, normalizeSheet, sheetLayout, slotRect, backRect, guideShapes } from './_components/sheetGeometry.js';
+import { buildBackPdf } from './_components/PdfBuilder.js';
 import { useNotification } from '@/composables/useNotification';
 
 const props = defineProps({
@@ -247,6 +280,65 @@ const dirty = computed(() => JSON.stringify(payload()) !== saved.value);
 
 // The same maths the PDF uses (sheetGeometry.js): what you see here is what prints.
 const printNow = () => ({ ...props.cardPrint, ...print });
+
+// ---- test export: the PDF exactly as the batch would print it, using the layout on screen (saved or not) -------------
+const exporting = ref(false);
+const exportProgress = ref(0);
+async function exportTest() {
+  if (exporting.value || !printed.value.length) return;
+  exporting.value = true;
+  exportProgress.value = 0;
+  try {
+    // Everything the PDF is drawn from. If it matches the last export, that file is shown again and no PDF is built.
+    // `geometry` changes when the drawing rules change, so an export made by an older build is never shown again.
+    const inputs = JSON.stringify({
+      geometry: 2,
+      layout: payload(),
+      print: printNow(),
+      template: props.cardTemplate,
+      partner: partner.value?.image ?? null,
+      overrides: cardOverrides.value,
+      contact: contact.value,
+      numbers: printed.value.map((m) => m.membership_number),
+    });
+    const { data: check } = await window.axios.post(route('admin.membership-card-patches.sheet-exports.check', props.card.id), { inputs });
+    if (check.matched) {
+      exportPreview.value = check.export;
+      return;
+    }
+
+    const blob = await buildBackPdf(
+      printed.value,
+      partner.value,
+      props.cardTemplate,
+      { ...printNow(), sheet: snapshot() },
+      'both',
+      (p) => { exportProgress.value = Math.round(p * 100); },
+      () => cardOverrides.value,
+      contact.value,
+    );
+    const fd = new FormData();
+    fd.append('inputs', inputs);
+    fd.append('pdf', new File([blob], 'sheet-test.pdf', { type: 'application/pdf' }));
+    const { data } = await window.axios.post(route('admin.membership-card-patches.sheet-exports.store', props.card.id), fd);
+    exportPreview.value = data.export;
+  } catch (e) {
+    useNotification().error(e?.response?.data?.message || e?.message || 'Could not build the test PDF');
+  } finally {
+    exporting.value = false;
+  }
+}
+
+// The server copy: { name, folder, path, url, download_url }. Closing the popup keeps the file on the server.
+const exportPreview = ref(null);
+function closeExportPreview() {
+  exportPreview.value = null;
+}
+function downloadExportPreview() {
+  const p = exportPreview.value;
+  if (!p) return;
+  window.location.href = p.download_url;
+}
 const L = computed(() => sheetLayout({ ...printNow(), sheet: snapshot() }));
 const rects = computed(() => Array.from({ length: L.value.perPage }, (_, i) => slotRect(L.value, i, false)));
 // The back of each card, exactly as the PDF places it (sheetGeometry.backRect): the small back centred in its card's mirrored footprint.
@@ -290,7 +382,8 @@ const printed = computed(() => props.card.memberships.map((m) => ({
 const stage = ref(null);
 const PX_PER_CM = 96 / 2.54; // a CSS inch is 96 px, so this is real size on a normal screen
 const ZOOMS = [{ k: 'fit', l: 'Fit' }, { k: 1, l: 'Real size' }, { k: 1.5, l: '150%' }, { k: 2, l: '200%' }];
-const zoom = ref('fit');
+// Open at real size: the cards then look as big on screen as they print. "Fit" shrinks the whole A4 into the column.
+const zoom = ref(1);
 const fitScale = ref(24);
 // px per cm: "fit" squeezes the whole A4 into the column; the others show the sheet at that multiple of real size (scroll to move around)
 const scale = computed(() => (zoom.value === 'fit' ? fitScale.value : zoom.value * PX_PER_CM));

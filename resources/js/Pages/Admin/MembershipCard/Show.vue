@@ -29,50 +29,51 @@
           </div>
         </div>
         <div class="flex gap-2 flex-wrap">
-          <a
+          <button
             v-if="card.has_pdf"
-            :href="card.pdf_url"
-            :download="batchPdfDownloadName"
+            type="button"
+            data-testid="preview-stored"
+            @click="openStoredPreview"
             class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-blue-600 text-white hover:bg-blue-700"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-            Download PDF (whole batch, as saved)
-          </a>
+            Preview PDF (whole batch, as saved)
+          </button>
           <button
             type="button"
             :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="downloadBackPdf('fronts')"
+            @click="renderBatchPreview('fronts')"
             data-testid="download-fronts"
             class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
           >
-            {{ buildingBack === 'fronts' ? `Preparing… ${backProgress}%` : `Download PDF of the ${selectedMemberships.length} selected card(s)` }}
+            {{ buildingBack === 'fronts' ? `Preparing… ${backProgress}%` : `Preview PDF of the ${selectedMemberships.length} selected card(s)` }}
           </button>
           <button
             type="button"
             :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="downloadBackPdf('both')"
+            @click="renderBatchPreview('both')"
             class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
-            {{ buildingBack === 'both' ? `Preparing… ${backProgress}%` : 'Download front & flipped back PDF' }}
+            {{ buildingBack === 'both' ? `Preparing… ${backProgress}%` : 'Preview front & flipped back PDF' }}
           </button>
           <button
             type="button"
             :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="downloadBackPdf('flipped')"
+            @click="renderBatchPreview('flipped')"
             class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50 cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/></svg>
-            {{ buildingBack === 'flipped' ? `Preparing… ${backProgress}%` : 'Download flipped backs PDF' }}
+            {{ buildingBack === 'flipped' ? `Preparing… ${backProgress}%` : 'Preview flipped backs PDF' }}
           </button>
           <button
             type="button"
             :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="downloadBackPdf('mirror')"
+            @click="renderBatchPreview('mirror')"
             class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-fuchsia-600 text-white hover:bg-fuchsia-700 disabled:opacity-50 cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7 3 17h5z"/><path d="m16 7 5 10h-5z"/></svg>
-            {{ buildingBack === 'mirror' ? `Preparing… ${backProgress}%` : 'Download mirror PDF' }}
+            {{ buildingBack === 'mirror' ? `Preparing… ${backProgress}%` : 'Preview mirror PDF' }}
           </button>
           <Link
             :href="route('admin.membership-card-patches.sheet', card.id)"
@@ -222,11 +223,24 @@
 
       <!-- Card visuals -->
       <div class="rounded-xl border border-border bg-card p-3 sm:p-4">
-        <div class="text-sm font-medium mb-3 flex items-center gap-2">
+        <div class="text-sm font-medium mb-3 flex flex-wrap items-center gap-2">
           <span>Cards preview</span>
           <span v-if="partner" class="text-xs text-muted-foreground">
             · partner: <span class="font-medium">{{ partner.title }}</span>
           </span>
+          <label v-if="physicalTemplates.length > 1" class="ms-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Card design</span>
+            <select
+              class="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground disabled:opacity-60"
+              :value="cardTemplate?.id ?? ''"
+              :disabled="!canManageTemplate || switchingTemplate"
+              @change="switchTemplate($event.target.value)"
+            >
+              <option v-for="t in physicalTemplates" :key="t.id" :value="t.id">
+                {{ t.name }} (#{{ t.id }})
+              </option>
+            </select>
+          </label>
         </div>
         <div v-if="!filteredMemberships.length" class="text-sm text-muted-foreground italic">
           No memberships match this filter.
@@ -251,10 +265,10 @@
               type="button"
               class="inline-flex items-center gap-1 rounded-md bg-blue-600 text-white border border-blue-700 hover:bg-blue-700 px-2.5 py-1 text-xs font-medium shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               :disabled="downloadingId === m.id"
-              @click="downloadCardPdf(m)"
+              @click="openCardPreview(m)"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              {{ downloadingId === m.id ? 'Preparing…' : 'Download PDF' }}
+              {{ downloadingId === m.id ? 'Preparing…' : 'Preview PDF' }}
             </button>
           </div>
         </div>
@@ -410,19 +424,19 @@
               type="button"
               class="inline-flex items-center gap-1.5 rounded-md bg-blue-600 text-white border border-blue-700 hover:bg-blue-700 px-3 py-1.5 text-xs font-medium shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               :disabled="downloadingId === cardModal.id"
-              @click="downloadCardPdf(cardModal)"
+              @click="openCardPreview(cardModal)"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              {{ downloadingId === cardModal.id ? 'Preparing…' : 'Download PDF' }}
+              {{ downloadingId === cardModal.id ? 'Preparing…' : 'Preview PDF' }}
             </button>
             <button
               type="button"
               class="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700 px-3 py-1.5 text-xs font-medium shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
-              :disabled="downloadingImageId === cardModal.id"
-              @click="downloadCardImage(cardModal)"
+              :disabled="downloadingId === cardModal.id"
+              @click="openCardPreview(cardModal, 'png')"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.586-4.586a2 2 0 0 0-2.828 0L3 21"/></svg>
-              {{ downloadingImageId === cardModal.id ? 'Preparing…' : 'Download image (PNG)' }}
+              {{ downloadingId === cardModal.id ? 'Preparing…' : 'Preview image (PNG)' }}
             </button>
           </div>
         </div>
@@ -476,11 +490,53 @@
         </div>
       </div>
     </div>
+    <div v-if="preview" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3" data-testid="pdf-preview" @click.self="closePreview">
+      <div class="w-full max-w-4xl max-h-[95vh] flex flex-col rounded-xl bg-card text-card-foreground shadow-xl">
+        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
+          <h2 class="text-sm font-semibold truncate">{{ preview.title }}</h2>
+          <button type="button" class="text-muted-foreground hover:text-foreground" @click="closePreview">✕</button>
+        </div>
+        <p class="px-4 pt-3 text-xs text-muted-foreground">
+          <template v-if="preview.saved">The saved file, made when this batch was created. It can differ from the current design.</template>
+          <template v-else>This is how the file will look now, with the current design and sheet layout. Nothing is downloaded until you press Download.</template>
+        </p>
+        <div class="flex-1 min-h-0 p-3 overflow-auto">
+          <img v-if="preview.kind === 'png'" :src="preview.url" alt="" class="mx-auto max-w-full h-auto" />
+          <iframe v-else :src="preview.url" title="PDF preview" class="w-full h-[70vh] rounded-md border border-border bg-white"></iframe>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-border">
+          <span v-if="buildingBack" class="text-xs text-muted-foreground">Preparing… {{ backProgress }}%</span>
+          <template v-if="preview.mode">
+            <label v-if="physicalTemplates.length > 1 && canManageTemplate" class="inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Card design of this batch</span>
+              <select
+                data-testid="preview-template"
+                class="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground disabled:opacity-60"
+                :value="cardTemplate?.id ?? ''"
+                :disabled="switchingTemplate || !!buildingBack"
+                @change="switchTemplate($event.target.value)"
+              >
+                <option v-for="t in physicalTemplates" :key="t.id" :value="t.id">{{ t.name }} (#{{ t.id }})</option>
+              </select>
+            </label>
+            <Link :href="route('admin.membership-card-patches.sheet', card.id)" class="inline-flex h-9 items-center rounded-md border border-border px-3 text-xs hover:bg-muted">
+              Edit the sheet layout (applies to every batch)
+            </Link>
+          </template>
+          <div class="ms-auto flex gap-2">
+            <button type="button" class="h-9 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" @click="closePreview">Close</button>
+            <button type="button" data-testid="preview-download" class="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 cursor-pointer" @click="downloadPreview">
+              Download {{ preview.filename }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </AppLayout>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import { jsPDF } from 'jspdf';
 import { AppLayout } from '@/Pages/Admin/Layout/Layout.js';
@@ -493,6 +549,10 @@ const props = defineProps({
   card: { type: Object, required: true },
   partner: { type: Object, default: null },
   cardTemplate: { type: Object, default: null },
+  /** Every physical card design this batch can be printed with. */
+  physicalTemplates: { type: Array, default: () => [] },
+  /** Whether this viewer may change the batch's design (same rights as creating a batch). */
+  canManageTemplate: { type: Boolean, default: false },
   /** Printed card size from the project settings (cm). */
   cardPrint: { type: Object, default: () => ({ width: 8.5, height: 5.5, back_width: 8, back_height: 5 }) },
 });
@@ -512,6 +572,21 @@ const batchPdfDownloadName = computed(() => {
   const safe = raw.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || `batch-${props.card?.id}`;
   return `${safe}.pdf`;
 });
+
+const switchingTemplate = ref(false);
+function switchTemplate(id) {
+  const next = Number(id);
+  if (!next || next === props.cardTemplate?.id) return;
+  switchingTemplate.value = true;
+  router.post(
+    route('admin.membership-card-patches.template.update', props.card.id),
+    { card_template_id: next },
+    {
+      preserveScroll: true,
+      onFinish: () => { switchingTemplate.value = false; },
+    },
+  );
+}
 
 function confirmDelete() {
   if (!confirm(`Delete batch "${props.card.batch_name || `#${props.card.id}`}"? The ${props.card.memberships.length} generated memberships will stay; only the batch row + PDF will be removed.`)) return;
@@ -593,54 +668,62 @@ const zoomed = ref(null);
 // card modal it was opened from still standing.
 function onKeydown(event) {
   if (event.key !== 'Escape') return;
-  if (zoomed.value) zoomed.value = null;
+  if (preview.value) closePreview();
+  else if (zoomed.value) zoomed.value = null;
   else if (cardModal.value) cardModal.value = null;
   else if (detail.value) detail.value = null;
 }
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
-  // Arriving from the batch list's "Front & back" / "Flipped backs" links.
-  const wanted = new URLSearchParams(window.location.search).get('download');
-  if (['both', 'flipped', 'mirror'].includes(wanted)) downloadBackPdf(wanted);
+  // Arriving from the batch list: show the PDF in the preview popup first; nothing downloads by itself.
+  const params = new URLSearchParams(window.location.search);
+  const wanted = params.get('download');
+  if (['both', 'fronts', 'flipped', 'mirror'].includes(wanted)) renderBatchPreview(wanted);
+  if (params.get('preview') === 'stored') openStoredPreview();
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
-const downloadingImageId = ref(null);
-async function downloadCardImage(m) {
-  if (downloadingImageId.value) return;
-  downloadingImageId.value = m.id;
-  try {
-    const canvas = await renderCardCanvas({
-      membership: printedMembership(m),
-      partner: effectivePartner.value,
-      template: props.cardTemplate,
-      overrides: props.card?.layout_overrides ?? null,
-    contact: props.card?.layout_overrides?.contact_text ?? null,
-    });
-
-    const rawName = String(m.membership_number ?? `card-${m.id}`);
-    const safeName = rawName.replace(/[^A-Za-z0-9_-]+/g, '_') || `card-${m.id}`;
-
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${safeName}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, 'image/png');
-  } finally {
-    downloadingImageId.value = null;
-  }
-}
-
+// ---- preview before any download -----------------------------------------------------------------------------------
+// Every PDF / PNG is built here first and shown in a popup. Nothing is downloaded until the admin presses Download.
+const preview = ref(null); // { title, kind: 'pdf'|'png', url, blob, filename, mode, saved }
 const buildingBack = ref(null);
 const backProgress = ref(0);
-// 'both' = fronts then the mirrored backs, sheet by sheet; 'flipped' = the mirrored backs alone.
-async function downloadBackPdf(mode) {
+const downloadingId = ref(null);
+
+const MODE_LABEL = { both: 'front & flipped back', fronts: 'fronts', flipped: 'flipped backs', mirror: 'mirror' };
+const batchBaseName = computed(() => batchPdfDownloadName.value.replace(/\.pdf$/, ''));
+
+function safeFile(name) {
+  return String(name ?? '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'card';
+}
+
+function releasePreview() {
+  if (preview.value?.blob && preview.value.url) URL.revokeObjectURL(preview.value.url);
+}
+
+function closePreview() {
+  releasePreview();
+  preview.value = null;
+}
+
+function downloadPreview() {
+  const p = preview.value;
+  if (!p) return;
+  const a = document.createElement('a');
+  a.href = p.url;
+  a.download = p.filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// Re-draw the open batch preview when the admin switches the batch's design.
+watch(() => props.cardTemplate?.id, () => {
+  if (preview.value?.mode) renderBatchPreview(preview.value.mode);
+});
+
+// The batch PDF exactly as it would print now: current design, sheet layout and the cards selected.
+async function renderBatchPreview(mode) {
   if (buildingBack.value) return;
   if (!selectedMemberships.value.length) { alert('Tick at least one card first.'); return; }
   buildingBack.value = mode;
@@ -656,14 +739,17 @@ async function downloadBackPdf(mode) {
       () => props.card?.layout_overrides ?? null,
       props.card?.layout_overrides?.contact_text ?? null,
     );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = batchPdfDownloadName.value.replace(/\.pdf$/, mode === 'both' ? '-front-back.pdf' : mode === 'mirror' ? '-mirror.pdf' : mode === 'fronts' ? '-fronts.pdf' : '-flipped-backs.pdf');
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const suffix = { both: '-front-back', mirror: '-mirror', fronts: '-fronts', flipped: '-flipped-backs' }[mode] || '';
+    releasePreview();
+    preview.value = {
+      title: `${batchBaseName.value} · ${MODE_LABEL[mode] || mode}`,
+      kind: 'pdf',
+      mode,
+      saved: false,
+      blob,
+      url: URL.createObjectURL(blob),
+      filename: `${batchBaseName.value}${suffix}.pdf`,
+    };
   } catch (e) {
     alert(e?.message || 'Could not build the PDF.');
   } finally {
@@ -671,33 +757,55 @@ async function downloadBackPdf(mode) {
   }
 }
 
-const downloadingId = ref(null);
-async function downloadCardPdf(m) {
+// The PDF stored when the batch was created (the list's old download). Shown as saved, not rebuilt.
+function openStoredPreview() {
+  if (!props.card?.pdf_url) return;
+  releasePreview();
+  preview.value = {
+    title: `${batchBaseName.value} · saved file`,
+    kind: 'pdf',
+    mode: null,
+    saved: true,
+    blob: null,
+    url: props.card.pdf_url,
+    filename: batchPdfDownloadName.value,
+  };
+}
+
+// One card as a PDF (the card's size) or a PNG, built the same way the batch is.
+async function buildCardBlob(m, kind) {
+  const canvas = await renderCardCanvas({
+    membership: printedMembership(m),
+    partner: effectivePartner.value,
+    template: props.cardTemplate,
+    overrides: props.card?.layout_overrides ?? null,
+    contact: props.card?.layout_overrides?.contact_text ?? null,
+  });
+  if (kind === 'png') {
+    return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not render the card'))), 'image/png'));
+  }
+  const pdf = new jsPDF({ unit: 'cm', format: [props.cardPrint.width, props.cardPrint.height], orientation: 'landscape' });
+  pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, props.cardPrint.width, props.cardPrint.height, undefined, 'FAST');
+  return pdf.output('blob');
+}
+
+async function openCardPreview(m, kind = 'pdf') {
   if (downloadingId.value) return;
   downloadingId.value = m.id;
   try {
-    const canvas = await renderCardCanvas({
-      membership: printedMembership(m),
-      partner: effectivePartner.value,
-      template: props.cardTemplate,
-      overrides: props.card?.layout_overrides ?? null,
-    contact: props.card?.layout_overrides?.contact_text ?? null,
-    });
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-    const pdf = new jsPDF({ unit: 'cm', format: [props.cardPrint.width, props.cardPrint.height], orientation: 'landscape' });
-    pdf.addImage(dataUrl, 'JPEG', 0, 0, props.cardPrint.width, props.cardPrint.height, undefined, 'FAST');
-    const blob = pdf.output('blob');
-
-    const rawName = String(m.membership_number ?? `card-${m.id}`);
-    const safeName = rawName.replace(/[^A-Za-z0-9_-]+/g, '_') || `card-${m.id}`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${safeName}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const blob = await buildCardBlob(m, kind);
+    releasePreview();
+    preview.value = {
+      title: `Card ${m.membership_number}`,
+      kind,
+      mode: null,
+      saved: false,
+      blob,
+      url: URL.createObjectURL(blob),
+      filename: `${safeFile(m.membership_number ?? `card-${m.id}`)}.${kind === 'png' ? 'png' : 'pdf'}`,
+    };
+  } catch (e) {
+    alert(e?.message || 'Could not build the card.');
   } finally {
     downloadingId.value = null;
   }

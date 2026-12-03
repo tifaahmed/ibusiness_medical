@@ -110,6 +110,18 @@
                   <label class="flex items-center gap-1"><input v-model="field.mode" type="radio" value="url" /> From a link</label>
                   <label class="flex items-center gap-1"><input v-model="field.mode" type="radio" value="image" /> Upload an image</label>
                 </div>
+                <label class="block text-[10px] uppercase text-muted-foreground">
+                  White border around the code
+                  <div class="mt-1 flex items-center gap-2 normal-case">
+                    <input v-model.number="qrBorderPct" type="range" min="0" max="30" step="1" class="flex-1" data-testid="qr-border" />
+                    <span class="w-12 text-right text-xs tabular-nums" data-testid="qr-border-value">{{ qrBorderPct }}%</span>
+                  </div>
+                </label>
+                <div class="flex items-center gap-3 text-xs">
+                  <span class="text-[10px] uppercase text-muted-foreground">Corners</span>
+                  <label class="flex items-center gap-1"><input v-model="field.corners" type="radio" value="sharp" data-testid="qr-corners-sharp" /> Sharp</label>
+                  <label class="flex items-center gap-1"><input v-model="field.corners" type="radio" value="rounded" data-testid="qr-corners-rounded" /> Rounded</label>
+                </div>
                 <template v-if="field.mode !== 'image'">
                   <label class="block text-[10px] uppercase text-muted-foreground">
                     Encodes
@@ -264,6 +276,11 @@ const elements = [
 const textKeys = ['slogan', 'title', 'website'];
 const selected = ref('title');
 const field = computed(() => cfg[selected.value]);
+// The QR's white border, edited in percent (stored as a fraction of the box, 0–0.3).
+const qrBorderPct = computed({
+  get: () => Math.round(Number(cfg.qrcode.padding ?? 0.08) * 100),
+  set: (v) => { cfg.qrcode.padding = Math.min(30, Math.max(0, Number(v) || 0)) / 100; },
+});
 const currentLabel = computed(() => elements.find((e) => e.key === selected.value)?.label || '');
 const round = (n) => Math.round(Number(n) * 10) / 10;
 const setFraction = (key, percent) => {

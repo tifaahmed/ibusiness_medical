@@ -49,8 +49,9 @@ export function normalizeSheet(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const cards = (Array.isArray(s.cards) ? s.cards : []).slice(0, MAX_CARDS).map((c) => {
     const o = c && typeof c === 'object' ? c : {};
-    const w = num(o.w, null);
-    const h = num(o.h, null);
+    // An unset size (null / missing) must stay "use the card size". Number(null) is 0, which clamps to 1 cm and shrinks the card.
+    const w = o.w == null ? null : num(o.w, null);
+    const h = o.h == null ? null : num(o.h, null);
     return {
       dx: r3(clamp(num(o.dx, 0), -PAGE_W, PAGE_W)),
       dy: r3(clamp(num(o.dy, 0), -PAGE_H, PAGE_H)),

@@ -17,18 +17,22 @@ use App\Support\CardTemplateLayoutDefaults;
 trait ProvidesCardTemplates
 {
     /**
-     * @return array<string, CardTemplate|null>
+     * @param  array<string, int|null>  $preferred  status value => design id that wins for that status (null = the newest)
      */
-    protected function cardTemplatesByStatus(): array
+    protected function cardTemplatesByStatus(array $preferred = []): array
     {
         $templates = CardTemplate::physical()->orderBy('id')->get()->keyBy(
             fn (CardTemplate $t) => $t->status->value,
         );
+        $chosen = CardTemplate::physical()->orderBy('id')->get()->keyBy('id');
 
         $payload = [];
 
         foreach (CardTemplateStatusEnum::cases() as $status) {
             $template = $templates->get($status->value);
+            if (! empty($preferred[$status->value]) && $chosen->has($preferred[$status->value])) {
+                $template = $chosen->get($preferred[$status->value]);
+            }
 
             // A row saved before a field existed — or created straight through
             // the model — can be missing its layout. Hand the page the shipped
