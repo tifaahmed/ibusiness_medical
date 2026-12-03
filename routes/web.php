@@ -281,6 +281,7 @@ use App\Http\Controllers\Admin\User\Membership\List\AdminUserMembershipListContr
 use App\Http\Controllers\Admin\User\Membership\Logs\AdminUserMembershipLogsController;
 use App\Http\Controllers\Admin\User\Membership\Otp\AdminMembershipOtpController;
 use App\Http\Controllers\Admin\User\Membership\RemoveTrial\AdminUserMembershipRemoveTrialController;
+use App\Http\Controllers\Admin\User\Membership\ExtendTrial\AdminUserMembershipExtendTrialController;
 use App\Http\Controllers\Admin\User\Membership\Restore\AdminUserMembershipRestoreController;
 use App\Http\Controllers\Admin\User\Membership\Show\AdminUserMembershipShowController;
 use App\Http\Controllers\Admin\User\Membership\Store\AdminUserMembershipStoreController;
@@ -508,6 +509,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::put('/admin/user/membership/{user}', AdminUserMembershipUpdateController::class)->name('admin.user.membership.update');
         Route::put('/admin/user/membership/{user}/password', AdminUserMembershipUpdatePasswordController::class)->name('admin.user.membership.password.update');
         Route::post('/admin/user/membership/{user}/remove-trial', AdminUserMembershipRemoveTrialController::class)->name('admin.user.membership.remove-trial');
+        Route::post('/admin/user/membership/{user}/trial/extend', AdminUserMembershipExtendTrialController::class)->name('admin.user.membership.trial.extend');
         Route::delete('/admin/user/membership/{user}', AdminUserMembershipDeleteController::class)->name('admin.user.membership.destroy');
 
         // Membership number helpers (called from the admin form via axios).

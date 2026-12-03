@@ -419,6 +419,21 @@
                 {{ t.member?.trial_history || 'Trial history' }}
               </button>
               <TrialHistoryDialog :open="trialHistoryOpen" :user-slug="memberStore.form.slug" @close="trialHistoryOpen = false" />
+              <div v-if="memberStore.form.id && memberStore.form.is_trial" class="mt-2 space-y-1" data-testid="trial-extend">
+                <p class="text-xs text-white/70">{{ t.member?.trial_extend_title || 'Extend the trial' }}</p>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    v-for="opt in trialExtendOptions"
+                    :key="opt.key"
+                    type="button"
+                    class="inline-flex h-8 min-w-[9rem] items-center justify-center rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-primary hover:text-primary-foreground"
+                    :data-testid="`trial-extend-${opt.key}`"
+                    @click="extendTrial(opt)"
+                  >
+                    {{ opt.label }}
+                  </button>
+                </div>
+              </div>
               <p class="text-xs text-white/70 mt-1">
                 {{ t.member?.trial_membership_help || 'A free trial card: it ends on its expiry date, earns no member price once expired and cannot hold relatives. Untick to make it a regular card (the same as the ✕ on the members list).' }}
               </p>
@@ -565,7 +580,8 @@
 import { FormInput, FormDateInput, FormCheckbox, FormSelect, FormTranslatableInput } from "@/Components/form";
 import Modal from "@/Components/Modal.vue";
 import { useMemberStore } from "../../Stores/MemberStore";
-import { usePage } from "@inertiajs/vue3";
+import { router, usePage } from "@inertiajs/vue3";
+import { useNotification } from "@/composables/useNotification";
 import PhoneConflict from './PhoneConflict.vue';
 import TrialHistoryDialog from './TrialHistoryDialog.vue';
 import { computed, ref, watch } from "vue";
@@ -634,6 +650,31 @@ const memberKindOptions = computed(() => [
   { value: 'company', label: t.value.member?.kind_company || 'Company' },
 ]);
 const trialHistoryOpen = ref(false);
+// Staff give a trial more time: one week or one month, from its end date or from today (ExtendTrialCard, backend).
+const trialExtendOptions = [
+  { key: 'week-expiry', days: 7, from: 'from_expiry', label: t.value.member?.trial_extend_week_expiry || '+1 week from the end date' },
+  { key: 'week-today', days: 7, from: 'from_today', label: t.value.member?.trial_extend_week_today || '+1 week from today' },
+  { key: 'month-expiry', days: 30, from: 'from_expiry', label: t.value.member?.trial_extend_month_expiry || '+1 month from the end date' },
+  { key: 'month-today', days: 30, from: 'from_today', label: t.value.member?.trial_extend_month_today || '+1 month from today' },
+];
+const extendTrial = (opt) => {
+  if (!window.confirm(t.value.member?.trial_extend_confirm || 'Extend this trial? The card is switched back on with the new end date.')) return;
+  router.post(
+    route('admin.user.membership.trial.extend', memberStore.form.slug),
+    { days: opt.days, from: opt.from },
+    {
+      preserveScroll: true,
+      onSuccess: () => {
+        // Refresh the form's date box and flags from the server's answer (the store only reads the props once, on mount).
+        memberStore.setMember(page.props.member);
+        // Say what happened: the answer comes back as a flash (done, or refused with the reason). Silent = the admin thinks the button is broken.
+        const flash = page.props.flash || {};
+        if (flash.error) useNotification().error(flash.error);
+        else if (flash.success) useNotification().success(flash.success);
+      },
+    },
+  );
+};
 // The trial's own end date has passed: the box and its date are locked (the backend refuses a change too).
 const trialLocked = computed(() => Boolean(memberStore.form.trial_locked));
 const isCompany = computed(() => memberStore.form.member_kind === 'company');
