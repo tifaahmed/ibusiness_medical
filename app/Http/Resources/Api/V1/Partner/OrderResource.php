@@ -63,6 +63,9 @@ class OrderResource extends JsonResource
             /* Points per 1 EGP at the moment of the sale (archived on the order). */
             'points_rate' => $this->points_rate ?: ((float) $this->points_amount > 0 ? round((int) $this->points_used / (float) $this->points_amount, 2) : null),
             'amount_due' => $this->amountDue(),
+            /* The discount code used and what it took off (already out of `total_amount`); 0 = none. */
+            'promo_code' => $this->promo_code,
+            'promo_discount' => (float) $this->promo_discount,
             'wallet_refunded' => $this->wallet_refunded_at !== null,
             /* The cash-on-delivery fee already included in `total_amount`; 0 means none, and clients hide it. */
             'cod_fee' => (float) $this->cod_fee,

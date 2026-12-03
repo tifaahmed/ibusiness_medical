@@ -47,6 +47,7 @@ class Offer extends Model implements HasMedia
         'phone',
         'price',
         'old_price',
+        'show_on_icafe',
         'created_by',
     ];
 
@@ -60,6 +61,7 @@ class Offer extends Model implements HasMedia
         return [
             'price' => 'decimal:2',
             'old_price' => 'decimal:2',
+            'show_on_icafe' => 'boolean',
         ];
     }
 

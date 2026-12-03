@@ -372,6 +372,18 @@
             >
               <span>{{ t['paid_' + (via === 'any' ? 'any' : via)] || via }}</span>
             </button>
+            <!-- Phones proved by a real SMS code (or marked verified by the earlier migration). -->
+            <button
+              v-for="verified in [1, 0]"
+              :key="'verified-' + verified"
+              data-slot="button"
+              :data-testid="'filter-phone-verified-' + verified"
+              @click="handleToggleFilter('phone_verified', verified)"
+              :title="t.phone_verified_hint || 'Whether the phone was proved by a code sent to it.'"
+              :class="['flex-1 min-w-[10rem] cursor-pointer justify-center whitespace-nowrap text-sm font-medium transition-all border bg-background shadow-xs hover:bg-primary hover:text-primary-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-9 rounded-md px-3 flex items-center gap-2', String(filters.phone_verified) === String(verified) ? 'bg-primary text-primary-foreground' : '']"
+            >
+              <span>{{ verified ? '✅ ' + (t.phone_verified || 'Verified phone') : '❔ ' + (t.phone_unverified || 'Unverified phone') }}</span>
+            </button>
             <button
               data-slot="button"
               @click="handleToggleFilter('dup_phone', 1)"
@@ -849,6 +861,7 @@ const props = defineProps({
     has_static_otp: null,
     paid_via: null,
     paid_app: null,
+    phone_verified: null,
     dup_phone: null,
     dup_national_id: null,
     partner_id: null,
@@ -904,6 +917,7 @@ const getInitialFilters = () => {
       has_static_otp: normalizeBool(props.initialFilters.has_static_otp),
       paid_via: props.initialFilters.paid_via || null,
       paid_app: normalizeBool(props.initialFilters.paid_app),
+      phone_verified: normalizeBool(props.initialFilters.phone_verified),
       dup_phone: normalizeBool(props.initialFilters.dup_phone),
       dup_national_id: normalizeBool(props.initialFilters.dup_national_id),
       partner_id: normalizePartnerId(props.initialFilters.partner_id),
@@ -946,6 +960,7 @@ const getInitialFilters = () => {
       has_static_otp: urlParams.get('has_static_otp') !== null ? Number(urlParams.get('has_static_otp')) : null,
       paid_via: urlParams.get('paid_via') || null,
       paid_app: urlParams.get('paid_app') !== null ? Number(urlParams.get('paid_app')) : null,
+      phone_verified: urlParams.get('phone_verified') !== null ? Number(urlParams.get('phone_verified')) : null,
       dup_phone: urlParams.get('dup_phone') !== null ? Number(urlParams.get('dup_phone')) : null,
       dup_national_id: urlParams.get('dup_national_id') !== null ? Number(urlParams.get('dup_national_id')) : null,
       partner_id: normalizePartnerId(urlParams.get('partner_id')),
@@ -1035,6 +1050,7 @@ const advancedActiveCount = computed(() => {
   if (filters.value.has_static_otp !== null && filters.value.has_static_otp !== undefined) n++;
   if (filters.value.paid_via) n++;
   if (filters.value.paid_app !== null && filters.value.paid_app !== undefined) n++;
+  if (filters.value.phone_verified !== null && filters.value.phone_verified !== undefined) n++;
   if (filters.value.dup_phone !== null && filters.value.dup_phone !== undefined) n++;
   if (filters.value.dup_national_id !== null && filters.value.dup_national_id !== undefined) n++;
   if (filters.value.partner_id) n++;
@@ -1385,6 +1401,9 @@ const applyFilters = (filterValues = null) => {
   if (currentFilters.paid_app !== null && currentFilters.paid_app !== undefined) {
     params.paid_app = currentFilters.paid_app;
   }
+  if (currentFilters.phone_verified !== null && currentFilters.phone_verified !== undefined) {
+    params.phone_verified = currentFilters.phone_verified;
+  }
   if (currentFilters.dup_phone !== null && currentFilters.dup_phone !== undefined) {
     params.dup_phone = currentFilters.dup_phone;
   }
@@ -1468,6 +1487,7 @@ watch(() => props.initialFilters, (newFilters) => {
       has_static_otp: normalizeBool(newFilters.has_static_otp, filters.value.has_static_otp),
       paid_via: newFilters.paid_via ?? filters.value.paid_via ?? null,
       paid_app: normalizeBool(newFilters.paid_app, filters.value.paid_app),
+      phone_verified: normalizeBool(newFilters.phone_verified, filters.value.phone_verified),
       dup_phone: normalizeBool(newFilters.dup_phone, filters.value.dup_phone),
       dup_national_id: normalizeBool(newFilters.dup_national_id, filters.value.dup_national_id),
       partner_id: normalizePartnerId(newFilters.partner_id),

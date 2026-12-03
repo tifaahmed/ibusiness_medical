@@ -47,6 +47,14 @@ class LoyaltyController extends Controller
         return response()->json(['success' => true, 'data' => ['top' => $board->top($member?->id), 'me' => $member ? $board->mine($member) : null]]);
     }
 
+    /** The caller's ranking among the phone numbers the app sends (contacts or typed). The numbers are never stored or logged. */
+    public function friends(Request $request, \App\Services\Loyalty\QuizLeaderboard $board): JsonResponse
+    {
+        $data = $request->validate(['phones' => ['present', 'array', 'max:5000'], 'phones.*' => ['string', 'max:32']]);
+
+        return response()->json(['success' => true, 'data' => ['friends' => $board->friends($request->user(), $data['phones'])]]);
+    }
+
     public function show(Request $request): JsonResponse
     {
         /** @var User $member */

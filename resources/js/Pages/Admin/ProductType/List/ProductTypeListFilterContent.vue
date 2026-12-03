@@ -19,6 +19,11 @@
           />
         </div>
       </div>
+      <!-- Shown on the iCafe site -->
+      <div class="w-full lg:w-56 min-w-0">
+        <label class="flex items-center gap-2 text-sm leading-none font-medium select-none w-full mb-2" for="pt_icafe">{{ t.common?.icafe_filter || 'On iCafe' }}</label>
+        <Select v-model="filters.icafe" :options="icafeOptions" :placeholder="t.common?.icafe_all || 'All'" id="pt_icafe" @change="applyFilters()" />
+      </div>
     </div>
 
     <!-- Reset Filter -->
@@ -41,6 +46,7 @@
 <script setup>
 import { ref, watch, computed } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
+import Select from '@/Components/ui/Select.vue';
 
 const page = usePage();
 const t = computed(() => page.props.translations?.admin || {});
@@ -49,7 +55,8 @@ const props = defineProps({
   initialFilters: {
     type: Object,
     default: () => ({
-      search: ''
+      search: '',
+      icafe: ''
     })
   }
 });
@@ -57,23 +64,31 @@ const props = defineProps({
 const emit = defineEmits(['filter-change']);
 
 const getInitialFilters = () => {
-  if (props.initialFilters && props.initialFilters.search) {
+  if (props.initialFilters && (props.initialFilters.search || props.initialFilters.icafe)) {
     return {
-      search: props.initialFilters.search || ''
+      search: props.initialFilters.search || '',
+      icafe: props.initialFilters.icafe || ''
     };
   }
 
   if (typeof window !== 'undefined') {
     const urlParams = new URLSearchParams(window.location.search);
     return {
-      search: urlParams.get('search') || ''
+      search: urlParams.get('search') || '',
+      icafe: urlParams.get('icafe') || ''
     };
   }
 
   return {
-    search: ''
+    search: '',
+    icafe: ''
   };
 };
+
+const icafeOptions = computed(() => [
+  { value: 'yes', label: t.value.common?.icafe_yes || 'Shown on iCafe' },
+  { value: 'no', label: t.value.common?.icafe_no || 'Not on iCafe' },
+]);
 
 const filters = ref(getInitialFilters());
 
@@ -94,7 +109,8 @@ const handleSearch = (event) => {
 
 const handleReset = () => {
   filters.value = {
-    search: ''
+    search: '',
+    icafe: ''
   };
   applyFilters();
 };
@@ -104,6 +120,7 @@ const applyFilters = (filterValues = null) => {
 
   const params = {};
   if (currentFilters.search) params.search = currentFilters.search;
+  if (currentFilters.icafe) params.icafe = currentFilters.icafe;
 
   emit('filter-change', currentFilters);
 

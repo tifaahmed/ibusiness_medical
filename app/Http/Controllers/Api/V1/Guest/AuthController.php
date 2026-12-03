@@ -84,6 +84,9 @@ class AuthController extends Controller
                     'gender' => $user->gender,
                     'date_of_birth' => $user->date_of_birth?->toDateString(),
                     'avatar_url' => get_image_url($user, 'avatar'),
+                    'has_password' => $user->hasMemberPassword(),
+                    'can_set_password' => $user->canUseMemberPassword(),
+                    'phone_verified' => $user->phone_verified_at !== null,
                     'membership' => $membership ? [
                         'id' => $membership->id,
                         'membership_number' => $membership->membership_number,
@@ -200,16 +203,25 @@ class AuthController extends Controller
         ]);
 
         /*
-         * A national ID that is already on the card is never edited here: the member files a change request
-         * (POST /membership/national-id-change) and an admin approves it. Setting it for the first time is fine.
+         * The member types their national ID and it is saved at once (owner 2026-12-01: no change request). A NEW value
+         * must be a real number nobody else holds; it is refused before anything is written. Clearing it is ignored.
          */
         $current = $user->memberships()->latest('id')->first();
-        if ($request->filled('national_id') && filled($current?->national_id) && $request->input('national_id') !== $current->national_id) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The national ID cannot be changed here. Send a change request with your ID card photos.',
-                'reason' => 'national_id_locked',
-            ], 422);
+        $typedId = (string) $request->input('national_id');
+        if ($current && $typedId !== '' && $typedId !== (string) $current->national_id) {
+            $reason = match (true) {
+                preg_match('/^[23]\d{13}$/', $typedId) !== 1 => 'bad_national_id',
+                \App\Models\Membership::query()->whereKeyNot($current->id)->where('national_id', $typedId)->exists() => 'national_id_taken',
+                default => null,
+            };
+
+            if ($reason !== null) {
+                $message = __('auth.'.$reason);
+
+                return response()->json(['success' => false, 'message' => $message, 'reason' => $reason, 'errors' => ['national_id' => [$message]]], 422);
+            }
+
+            \Illuminate\Support\Facades\Log::info('Member national ID set from the profile.', ['user_id' => $user->id, 'membership_id' => $current->id, 'replaced' => filled($current->national_id), 'ip' => $request->ip()]);
         }
 
         if ($request->has('name')) {
@@ -250,8 +262,8 @@ class AuthController extends Controller
             }
 
             foreach (['national_id', 'governorate_id', 'city_id'] as $field) {
-                // A set national ID stays as it is (checked above); clearing it is not allowed either.
-                if ($field === 'national_id' && filled($membership->national_id)) {
+                // A set national ID is replaced (checked above), never cleared.
+                if ($field === 'national_id' && blank($request->input($field))) {
                     continue;
                 }
 

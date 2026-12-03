@@ -165,7 +165,7 @@ class OtpAuthController extends Controller
 
         /* `registered`: the phone already has an account (even with no card yet, or only a sign-up placeholder), so the
            client sends it a code and signs it in instead of treating it as a stranger. Still yes/no, no names. */
-        return response()->json(['data' => ['has_card' => $hasCard, 'registered' => $member instanceof User, 'trial_days' => MembershipPlan::trialDays()]]);
+        return response()->json(['data' => ['has_card' => $hasCard, 'registered' => $member instanceof User, 'has_password' => $member instanceof User && $member->hasMemberPassword(), 'trial_days' => MembershipPlan::trialDays()]]);
     }
 
     /**

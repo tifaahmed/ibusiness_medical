@@ -23,6 +23,7 @@ class StoreProductTypeAction
             $productType = ProductType::create([
                 'name' => $validated['name'],
                 'created_by' => Auth::id(),
+                'show_on_icafe' => (bool) ($validated['show_on_icafe'] ?? false),
             ]);
 
             DB::commit();

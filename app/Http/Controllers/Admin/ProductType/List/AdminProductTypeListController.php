@@ -43,6 +43,8 @@ class AdminProductTypeListController extends BaseController
                         ->orWhere('slug', 'like', '%'.$filters['search'].'%');
                 });
             })
+            ->when($filters['icafe'] === 'yes', fn ($q) => $q->where('show_on_icafe', true))
+            ->when($filters['icafe'] === 'no', fn ($q) => $q->where('show_on_icafe', false))
             ->latest()
             ->paginate($request->input('per_page', 15))->withQueryString();
 
@@ -59,6 +61,7 @@ class AdminProductTypeListController extends BaseController
     {
         return [
             'search' => $request->input('search', ''),
+            'icafe' => in_array($request->input('icafe'), ['yes', 'no'], true) ? $request->input('icafe') : '',
         ];
     }
 }

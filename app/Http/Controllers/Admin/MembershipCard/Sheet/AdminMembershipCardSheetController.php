@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\MembershipCard\Sheet;
 use App\Http\Controllers\Concerns\ScopesByMembershipCardCreator;
 use App\Http\Controllers\Controller as BaseController;
 use App\Models\Membership;
+use App\Models\CardSheetTemplate;
 use App\Models\MembershipCard;
 use App\Models\Partner;
 use App\Support\CardPrint;
@@ -48,6 +49,7 @@ class AdminMembershipCardSheetController extends BaseController
             'partner' => $partner ? ['id' => $partner->id, 'title' => $partner->title, 'image' => $partner->image ?: null, 'card_x' => $partner->card_x, 'card_y' => $partner->card_y, 'card_scale' => $partner->card_scale] : null,
             'cardTemplate' => $card->cardTemplate,
             'cardPrint' => CardPrint::toArray(),
+            'sheetTemplates' => CardSheetTemplate::orderBy('name')->get(['id', 'name', 'layout'])->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'layout' => $t->layout])->values(),
             // Saving is a write: the same permissions as creating a batch (the page itself only needs a view permission).
             'canSave' => $request->user()->canAny(['create membership card patches', 'create own membership card patches', 'create partner membership card patches']),
         ]);
@@ -56,7 +58,69 @@ class AdminMembershipCardSheetController extends BaseController
     public function save(Request $request, MembershipCard $card): RedirectResponse
     {
         $this->assertCanManageCard($card);
-        $data = $request->validate([
+        $data = $request->validate($this->layoutRules());
+
+        try {
+            // The card sizes first (the sheet's own maths reads them), then the layout — one Save keeps both.
+            if (is_array($data['print'] ?? null)) {
+                CardPrint::savePrint($data['print']);
+            }
+            $clean = CardPrint::saveSheet($data);
+        } catch (\Throwable $e) {
+            Log::error('Failed to save the card sheet layout', ['card_id' => $card->id, 'error_message' => $e->getMessage(), 'error_trace' => $e->getTraceAsString()]);
+
+            return back()->withErrors(['error' => 'Failed to save the sheet layout. Please try again.']);
+        }
+
+        Log::info('Card sheet layout saved', ['card_id' => $card->id, 'by' => $request->user()?->id, 'cards' => count($clean['cards'])]);
+
+        return back()->with('success', 'Sheet layout saved. Every PDF built from now on uses it.');
+    }
+
+    /** Save the editor's current layout under a name (a preset). It does not change the active layout — Save does that. */
+    public function storeTemplate(Request $request, MembershipCard $card): RedirectResponse
+    {
+        $this->assertCanManageCard($card);
+        $data = $request->validate(['name' => ['required', 'string', 'max:120']] + $this->layoutRules());
+
+        try {
+            $layout = CardPrint::normalizeSheet($data);
+            $layout['print'] = $this->cleanPrint($data['print'] ?? []);
+            CardSheetTemplate::create(['name' => trim($data['name']), 'layout' => $layout, 'created_by' => $request->user()?->id]);
+        } catch (\Throwable $e) {
+            Log::error('Failed to save a card sheet template', ['card_id' => $card->id, 'error_message' => $e->getMessage(), 'error_trace' => $e->getTraceAsString()]);
+
+            return back()->withErrors(['error' => 'Failed to save the template. Please try again.']);
+        }
+
+        return back()->with('success', 'Template saved.');
+    }
+
+    /** Soft delete (the row stays in the table). */
+    public function destroyTemplate(Request $request, MembershipCard $card, CardSheetTemplate $template): RedirectResponse
+    {
+        $this->assertCanManageCard($card);
+        $template->delete();
+        Log::info('Card sheet template deleted', ['template_id' => $template->id, 'by' => $request->user()?->id]);
+
+        return back()->with('success', 'Template deleted.');
+    }
+
+    private function cleanPrint(array $p): array
+    {
+        $out = [];
+        foreach (['width', 'height', 'back_width', 'back_height'] as $k) {
+            if (isset($p[$k]) && is_numeric($p[$k]) && (float) $p[$k] > 0) {
+                $out[$k] = round(max(1.0, min(28.0, (float) $p[$k])), 2);
+            }
+        }
+
+        return $out;
+    }
+
+    private function layoutRules(): array
+    {
+        return [
             'top_reserve' => ['nullable', 'numeric'],
             'side_margin' => ['nullable', 'numeric'],
             'pin_y' => ['nullable', 'numeric'],
@@ -77,22 +141,6 @@ class AdminMembershipCardSheetController extends BaseController
             'cards.*.dy' => ['nullable', 'numeric'],
             'cards.*.w' => ['nullable', 'numeric'],
             'cards.*.h' => ['nullable', 'numeric'],
-        ]);
-
-        try {
-            // The card sizes first (the sheet's own maths reads them), then the layout — one Save keeps both.
-            if (is_array($data['print'] ?? null)) {
-                CardPrint::savePrint($data['print']);
-            }
-            $clean = CardPrint::saveSheet($data);
-        } catch (\Throwable $e) {
-            Log::error('Failed to save the card sheet layout', ['card_id' => $card->id, 'error_message' => $e->getMessage(), 'error_trace' => $e->getTraceAsString()]);
-
-            return back()->withErrors(['error' => 'Failed to save the sheet layout. Please try again.']);
-        }
-
-        Log::info('Card sheet layout saved', ['card_id' => $card->id, 'by' => $request->user()?->id, 'cards' => count($clean['cards'])]);
-
-        return back()->with('success', 'Sheet layout saved. Every PDF built from now on uses it.');
+        ];
     }
 }

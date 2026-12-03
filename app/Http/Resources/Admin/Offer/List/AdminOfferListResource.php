@@ -18,6 +18,7 @@ class AdminOfferListResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'slug' => $this->slug,
+            'show_on_icafe' => (bool) $this->show_on_icafe,
             'short_description' => $this->short_description,
             'phone' => $this->phone,
             'price' => $this->price,

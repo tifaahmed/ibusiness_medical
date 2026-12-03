@@ -16,10 +16,12 @@ class SettingGroups
     /** key => [label ar, label en, prefixes] */
     private const GROUPS = [
         'contact' => ['بيانات التواصل', 'Contact details', ['contact_']],
+        'app_icons' => ['أيقونات التطبيق الثابتة', 'App floating icons', ['app_icon_']],
         'membership' => ['العضوية: الباقات والأسعار', 'Membership plans & prices', ['membership_']],
         'relatives' => ['رسوم الأقارب', 'Relatives fee', ['relative_']],
         'referral' => ['الإحالات (عضو يجيب عضو)', 'Referrals', ['referral_']],
         'loyalty' => ['نقاط الولاء واللعبة', 'Loyalty points & quiz', ['loyalty_']],
+        'promo' => ['أكواد الخصم', 'Promo codes', ['promo_codes_']],
         'wallet' => ['المحفظة والسحب', 'Wallet & cash-out', ['wallet_']],
         'pay_products' => ['طرق الدفع — المنتجات', 'Payment methods — shop', ['payment_products_']],
         'pay_cards' => ['طرق الدفع — الكروت الفعلية', 'Payment methods — physical cards', ['payment_cards_']],

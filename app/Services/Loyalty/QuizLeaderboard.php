@@ -4,6 +4,7 @@ namespace App\Services\Loyalty;
 
 use App\Models\LoyaltyTransaction;
 use App\Models\User;
+use App\Support\PhoneNumbers;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,6 +51,71 @@ class QuizLeaderboard
         $above = DB::query()->fromSub($this->balances(), 'b')->where('points', '>', $points)->count();
 
         return ['rank' => $points > 0 ? $above + 1 : null, 'points' => $points, 'players' => $this->balances()->get()->where('points', '>', 0)->count()];
+    }
+
+    /**
+     * «Your rank among friends»: the players among the phone numbers the app sent, plus the caller, ranked by the balance
+     * they hold now. Each friend comes back with the number AS SENT (so the app can show the name on the phone). Nothing
+     * is stored.
+     *
+     * @param  list<string>  $phones
+     * @return list<array{rank: int, phone: string|null, name: string, points: int, me: bool}>
+     */
+    public function friends(User $member, array $phones): array
+    {
+        /* Every way one number may be stored → the text the app sent. */
+        $sent = [];
+        foreach ($phones as $phone) {
+            $national = PhoneNumbers::national((string) $phone);
+            if ($national === null) {
+                continue;
+            }
+            $bare = ltrim($national, '0');
+            foreach (['0'.$bare, $bare, '20'.$bare] as $variant) {
+                $sent[$variant] ??= (string) $phone;
+            }
+        }
+
+        $matched = [];
+        foreach (array_chunk(array_map('strval', array_keys($sent)), 1000) as $chunk) {
+            $rows = User::query()->toBase()->whereNull('deleted_at')
+                ->whereIn(DB::raw(User::phoneDigitsSql()), $chunk)
+                ->selectRaw('id, '.User::phoneDigitsSql().' as digits')->get();
+            foreach ($rows as $row) {
+                if ((int) $row->id !== $member->id) {
+                    $matched[(int) $row->id] = $sent[(string) $row->digits] ?? null;
+                }
+            }
+        }
+
+        $ids = [...array_keys($matched), $member->id];
+        $players = LoyaltyTransaction::query()->where('source', LoyaltyTransaction::SOURCE_QUIZ)->whereIn('user_id', $ids)->select('user_id')->distinct();
+        $rows = LoyaltyTransaction::query()
+            ->join('users', 'users.id', '=', 'loyalty_transactions.user_id')
+            // The caller is always on their own list, played or not.
+            ->where(fn ($q) => $q->whereIn('loyalty_transactions.user_id', $players)->orWhere('loyalty_transactions.user_id', $member->id))
+            ->groupBy('loyalty_transactions.user_id', 'users.name')
+            ->selectRaw('loyalty_transactions.user_id as user_id, users.name as name, SUM(loyalty_transactions.points) as points')
+            ->get()->keyBy('user_id');
+
+        $all = $rows->map(fn ($r) => ['id' => (int) $r->user_id, 'name' => (string) $r->name, 'points' => (int) $r->points])->values();
+        if (! $rows->has($member->id)) {
+            $all->push(['id' => $member->id, 'name' => (string) $member->name, 'points' => 0]);
+        }
+
+        $out = [];
+        $rank = 0;
+        $last = null;
+        foreach ($all->sortBy([['points', 'desc'], ['id', 'asc']])->values() as $i => $row) {
+            if ($row['points'] !== $last) {
+                $rank = $i + 1;
+                $last = $row['points'];
+            }
+            $me = $row['id'] === $member->id;
+            $out[] = ['rank' => $rank, 'phone' => $me ? null : $matched[$row['id']], 'name' => self::display($row['name']), 'points' => $row['points'], 'me' => $me];
+        }
+
+        return $out;
     }
 
     /** One row per player: user_id, name, current balance. Only users who played the quiz at least once. */

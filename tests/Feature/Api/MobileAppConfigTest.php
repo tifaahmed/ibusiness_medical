@@ -10,6 +10,8 @@ use Tests\TestCase;
  */
 class MobileAppConfigTest extends TestCase
 {
+    use \Illuminate\Foundation\Testing\RefreshDatabase;
+
     public function test_it_returns_the_minimum_version_and_store_url(): void
     {
         config([
@@ -26,6 +28,7 @@ class MobileAppConfigTest extends TestCase
                 'store_url' => 'https://play.google.com/store/apps/details?id=com.deilar.card',
                 'ios_min_build' => 2,
                 'ios_store_url' => 'https://apps.apple.com/app/id123',
+                'floating_icons' => ['refer_provider' => false, 'whatsapp' => true],
             ]);
     }
 
@@ -34,5 +37,17 @@ class MobileAppConfigTest extends TestCase
         $this->getJson('/api/v1/mobile/app-config')
             ->assertOk()
             ->assertHeader('Cache-Control', 'must-revalidate, no-cache, no-store, private');
+    }
+
+    /** @test */
+    public function it_says_which_floating_icons_to_draw(): void
+    {
+        $this->getJson('/api/v1/mobile/app-config')->assertOk()->assertJsonPath('floating_icons', ['refer_provider' => false, 'whatsapp' => true]);
+
+        \App\Support\SiteSettings::put(\App\Support\AppIcons::REFER_PROVIDER, true, \App\Models\Setting::TYPE_BOOLEAN);
+        \App\Support\SiteSettings::put(\App\Support\AppIcons::WHATSAPP, false, \App\Models\Setting::TYPE_BOOLEAN);
+        \App\Support\SiteSettings::forget();
+
+        $this->getJson('/api/v1/mobile/app-config')->assertJsonPath('floating_icons', ['refer_provider' => true, 'whatsapp' => false]);
     }
 }

@@ -18,6 +18,26 @@
         </div>
       </div>
 
+      <!-- Named templates: keep several sheet designs, load one into the editor, then Save makes it the one every PDF uses. -->
+      <div class="rounded-xl border border-border bg-card p-3 sm:p-4 space-y-3" data-testid="sheet-templates">
+        <h2 class="text-sm font-semibold">{{ t.templates || 'Sheet templates' }}</h2>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="text-xs space-y-1 min-w-[12rem] flex-1"><span class="block text-muted-foreground">{{ t.template_pick || 'Saved templates' }}</span>
+            <select v-model="pickedTemplate" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base" data-testid="template-select">
+              <option value="">{{ sheetTemplates.length ? (t.template_choose || 'Choose a template…') : (t.template_none || 'No templates yet') }}</option>
+              <option v-for="tpl in sheetTemplates" :key="tpl.id" :value="tpl.id">{{ tpl.name }}</option>
+            </select></label>
+          <button type="button" :disabled="!pickedTemplate" class="h-11 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50 cursor-pointer" data-testid="template-load" @click="loadTemplate">{{ t.template_load || 'Load into the editor' }}</button>
+          <button type="button" :disabled="!pickedTemplate || !canSave" class="h-11 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50 cursor-pointer" data-testid="template-delete" @click="deleteTemplate">{{ t.template_delete || 'Delete' }}</button>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="text-xs space-y-1 min-w-[12rem] flex-1"><span class="block text-muted-foreground">{{ t.template_name || 'Save the current design as a new template' }}</span>
+            <input v-model="templateName" type="text" maxlength="120" :placeholder="t.template_name_ph || 'Template name'" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base" data-testid="template-name" /></label>
+          <button type="button" :disabled="!templateName.trim() || !canSave || savingTemplate" class="h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50 cursor-pointer" data-testid="template-save" @click="saveTemplate">{{ t.template_save || 'Save as template' }}</button>
+        </div>
+        <p class="text-xs text-muted-foreground">{{ t.template_hint || 'Loading a template only fills the editor. Press “Save layout” to make it the layout every PDF uses.' }}</p>
+      </div>
+
       <!-- FIRST: the card's real size (front and back). Everything below is measured from these. -->
       <div class="rounded-xl border border-border bg-card p-3 sm:p-4 space-y-3" data-testid="sheet-sizes">
         <h2 class="text-sm font-semibold">{{ t.sizes || 'Card size (cm)' }}</h2>
@@ -197,6 +217,7 @@ const props = defineProps({
   cardTemplate: { type: Object, default: null },
   cardPrint: { type: Object, default: () => ({ width: 8.5, height: 5.5, back_width: 8, back_height: 5, sheet: {} }) },
   canSave: { type: Boolean, default: false },
+  sheetTemplates: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -391,6 +412,37 @@ function save() {
     onSuccess: () => { saved.value = JSON.stringify(body); useNotification().success('Sheet layout saved'); },
     onError: (e) => { error.value = Object.values(e)[0] || 'Could not save.'; useNotification().error('Could not save the layout'); },
     onFinish: () => { saving.value = false; },
+  });
+}
+// ---- named templates -------------------------------------------------------------------------------------------------
+const pickedTemplate = ref('');
+const templateName = ref('');
+const savingTemplate = ref(false);
+function loadTemplate() {
+  const tpl = props.sheetTemplates.find((x) => x.id === pickedTemplate.value);
+  if (!tpl) return;
+  Object.assign(cfg, fromSaved(tpl.layout));
+  if (tpl.layout?.print) Object.assign(print, printFrom({ ...print, ...tpl.layout.print }));
+  useNotification().success('Template loaded — press Save layout to use it');
+}
+function saveTemplate() {
+  if (savingTemplate.value || !templateName.value.trim()) return;
+  savingTemplate.value = true;
+  router.post(route('admin.membership-card-patches.sheet.templates.store', props.card.id), { name: templateName.value.trim(), ...payload() }, {
+    preserveScroll: true,
+    preserveState: true,
+    onSuccess: () => { templateName.value = ''; useNotification().success('Template saved'); },
+    onError: (e) => { useNotification().error(Object.values(e)[0] || 'Could not save the template'); },
+    onFinish: () => { savingTemplate.value = false; },
+  });
+}
+function deleteTemplate() {
+  const tpl = props.sheetTemplates.find((x) => x.id === pickedTemplate.value);
+  if (!tpl || !window.confirm(`Delete the template "${tpl.name}"?`)) return;
+  router.delete(route('admin.membership-card-patches.sheet.templates.destroy', [props.card.id, tpl.id]), {
+    preserveScroll: true,
+    preserveState: true,
+    onSuccess: () => { pickedTemplate.value = ''; useNotification().success('Template deleted'); },
   });
 }
 </script>

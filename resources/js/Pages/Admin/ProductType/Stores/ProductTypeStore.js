@@ -11,6 +11,7 @@ export const useProductTypeStore = defineStore('productType', {
     state: () => ({
         form: useForm({
             name: {},
+            show_on_icafe: false,
         }),
         validationErrors: null,
         productTypes: reactive([]),
@@ -22,6 +23,7 @@ export const useProductTypeStore = defineStore('productType', {
         initializeForm() {
             this.form = useForm({
                 name: {},
+                show_on_icafe: false,
             });
             this.validationErrors = null;
             this.debugLog = null;
@@ -52,6 +54,7 @@ export const useProductTypeStore = defineStore('productType', {
                 id: productType.id,
                 slug: productType.slug || '',
                 name: nameValue,
+                show_on_icafe: !!productType.show_on_icafe,
             });
 
             this.validationErrors = null;

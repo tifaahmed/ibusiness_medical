@@ -96,6 +96,10 @@ class FamilyOverviewController extends Controller
             // The owner may complete / remove their relatives from the app (never themselves).
             'editable' => $ownerView && ! $isHead,
             'national_id' => $ownerView ? $m->national_id : null,
+            /* `free` = staff made this relative free (never asked to pay); `paid` or null otherwise. */
+            'fee_type' => $m->relative_fee_type,
+            /* False = the admin switched this card's back off. */
+            'card_has_back' => \App\Services\CardGenerationService::hasBackFor($m),
             'date_of_birth' => $ownerView ? $user?->date_of_birth?->format('Y-m-d') : null,
             'points' => $user ? LoyaltyTransaction::balanceOf($user->id) : 0,
             'badges' => $earned->map(fn ($b) => ['title' => $b['title'] ?? ($b['key'] ?? ''), 'icon' => $b['icon'] ?? null, 'quiz' => $b['quiz'] ?? null])->values()->all(),

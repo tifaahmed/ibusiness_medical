@@ -52,6 +52,8 @@ final class MembershipStatus
             'referral_discount' => Referrals::pendingDiscount($membership),
             /* Whether "buy now with Paymob" may be drawn; the contact options are always available. */
             'can_pay_online' => MembershipPlan::canPayOnline($kind),
+            /* Draw the «promo code» field on the pay screen. */
+            'promo_enabled' => PromoCodes::offered(PromoCodes::CONTEXT_MEMBERSHIP),
             /* Every way of paying the admin has switched on, in display order; draw exactly these. */
             'payment_methods' => PaymentMethods::subscriptionMethods(),
             /* Which online buttons to draw: `card`, `wallet` or both (empty when it cannot be sold online). */
@@ -80,6 +82,10 @@ final class MembershipStatus
 
         return $base + [
             'has_card' => $membership !== null && $base['state'] !== Membership::STATE_PENDING,
+            /* Sign-in password: whether one is set, and whether this account may have one (staff accounts may not). */
+            'has_password' => $user->hasMemberPassword(),
+            'can_set_password' => $user->canUseMemberPassword(),
+            'phone_verified' => $user->phone_verified_at !== null,
             /* A relative sees their family's card but cannot add relatives; paying makes them a primary member. */
             'member_type' => $membership?->isRelative() ? Membership::TYPE_RELATIVE : Membership::TYPE_PRIMARY,
             'is_relative' => $membership?->isRelative() ?? false,

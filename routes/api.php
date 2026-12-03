@@ -53,8 +53,8 @@ use App\Http\Controllers\Api\V1\Paymob\PaymobCallbackController as V1PaymobCallb
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/auth/login', ApiLoginController::class)->name('api.auth.login');
-Route::post('/v1/auth/login', [V1AuthController::class, 'login'])->name('api.v1.auth.login');
+Route::post('/auth/login', ApiLoginController::class)->middleware('throttle:10,1,api.auth.legacy')->name('api.auth.login');
+Route::post('/v1/auth/login', [V1AuthController::class, 'login'])->middleware('throttle:10,1,api.v1.auth.legacy')->name('api.v1.auth.login');
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -130,6 +130,8 @@ Route::prefix('v1')
                         'store_url' => (string) config('mobile_app.store_url'),
                         'ios_min_build' => (int) config('mobile_app.ios_min_build'),
                         'ios_store_url' => (string) config('mobile_app.ios_store_url'),
+                        /* Which floating icons the app draws (/admin/setting). */
+                        'floating_icons' => \App\Support\AppIcons::current(),
                     ])
                     ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
             })->name('app-config');
@@ -184,6 +186,9 @@ Route::prefix('v1')
                 ->middleware('throttle:10,1,api.auth.otp.verify')
                 ->name('auth.otp.verify');
             /* Sign in by CARD NUMBER: the code goes to the phone on the card, or — if the card has none — to a phone being added to it. */
+            /* Phone or card number + password; «try another way» is the code. */
+            Route::post('/auth/password', \App\Http\Controllers\Api\V1\Mobile\PasswordLoginController::class)
+                ->middleware('throttle:10,1,api.mobile.auth.password')->name('auth.password');
             Route::post('/auth/card/otp', [V1MobileCardLoginController::class, 'request'])
                 ->middleware('throttle:10,1,api.auth.card.otp')->name('auth.card.otp');
             /* The masked phone ON a card (last 4 digits only), BEFORE any code is texted, so the holder can check it is theirs. Sends nothing. */
@@ -254,6 +259,11 @@ Route::prefix('v1')
                 ->middleware('throttle:10,1,api.orders.cancel')
                 ->name('orders.cancel');
 
+            /* «Apply» on a promo code: what it would take off this purchase, nothing written but the log. A token is optional. */
+            Route::post('/promo/check', \App\Http\Controllers\Api\V1\PromoCheckController::class)
+                ->middleware('throttle:20,1,api.mobile.promo.check')
+                ->name('promo.check');
+
             /* Physical (plastic) cards for the primary member and their relatives: eligibility + prices, and the order (an ordinary `orders` row). */
             Route::get('/physical-cards', [V1MobilePhysicalCardController::class, 'show'])
                 ->middleware(['auth:sanctum', 'throttle:60,1,api.physical.show'])->name('physical-cards.show');
@@ -280,7 +290,7 @@ Route::prefix('v1')
             Route::get('/shop', function () {
                 $delivery = \App\Support\ShopDelivery::current();
 
-                return response()->json(['data' => ['delivery_price' => $delivery['price'], 'cod_fee' => \App\Support\ShopDelivery::codFee(), 'paymob_enabled' => \App\Support\PaymentMethods::online(\App\Support\PaymentMethods::CONTEXT_PRODUCTS), 'payment_methods' => \App\Support\PaymentMethods::flags(\App\Support\PaymentMethods::CONTEXT_PRODUCTS), 'free_delivery_threshold' => $delivery['threshold'], 'wallet_number' => \App\Support\ShopDelivery::wallet(), 'contact' => \App\Support\ShopContact::current()]])
+                return response()->json(['data' => ['delivery_price' => $delivery['price'], 'cod_fee' => \App\Support\ShopDelivery::codFee(), 'paymob_enabled' => \App\Support\PaymentMethods::online(\App\Support\PaymentMethods::CONTEXT_PRODUCTS), 'payment_methods' => \App\Support\PaymentMethods::flags(\App\Support\PaymentMethods::CONTEXT_PRODUCTS), 'free_delivery_threshold' => $delivery['threshold'], 'promo_enabled' => \App\Support\PromoCodes::offered('products'), 'wallet_number' => \App\Support\ShopDelivery::wallet(), 'contact' => \App\Support\ShopContact::current()]])
                     ->header('Cache-Control', 'public, max-age=60');
             })->name('shop');
 
@@ -396,6 +406,16 @@ Route::prefix('v1')
                 Route::get('/memberships/{membershipNumber}', [V1PartnerMembershipController::class, 'show'])
                     ->name('memberships.show');
 
+                /* The iCafe storefront's catalogue: only items ticked "Show on the iCafe site". */
+                Route::get('/icafe/products', [\App\Http\Controllers\Api\V1\Partner\IcafeCatalogController::class, 'products'])
+                    ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.products');
+                Route::get('/icafe/categories', [\App\Http\Controllers\Api\V1\Partner\IcafeCatalogController::class, 'categories'])
+                    ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.categories');
+                Route::get('/icafe/otp', [\App\Http\Controllers\Api\V1\Partner\IcafeCatalogController::class, 'otp'])
+                    ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.otp');
+                Route::get('/icafe/offers', [\App\Http\Controllers\Api\V1\Partner\IcafeCatalogController::class, 'offers'])
+                    ->middleware('throttle:60,1,api.partner.icafe')->name('icafe.offers');
+
                 /*
                  * Phone sign-in for the storefront: a member's number in, a
                  * code by SMS, a Sanctum token back. Key-gated like everything
@@ -420,6 +440,17 @@ Route::prefix('v1')
                     ->middleware('throttle:20,1,api.partner.auth.otp.verify')
                     ->name('auth.otp.verify');
                 /* Whether a phone already holds a card — so a storefront can offer the free trial to a new number before spending an SMS. */
+                Route::post('/auth/password', \App\Http\Controllers\Api\V1\Mobile\PasswordLoginController::class)
+                    ->middleware('throttle:60,1,api.partner.auth.password')->name('auth.password');
+
+                /* Card-number sign-in for the storefront: the same controller as the app's. */
+                Route::post('/auth/card/phone-hint', [V1MobileCardLoginController::class, 'phoneHint'])
+                    ->middleware('throttle:60,1,api.partner.auth.card.hint')->name('auth.card.hint');
+                Route::post('/auth/card/otp', [V1MobileCardLoginController::class, 'request'])
+                    ->middleware('throttle:30,1,api.partner.auth.card.otp')->name('auth.card.otp');
+                Route::post('/auth/card/otp/verify', [V1MobileCardLoginController::class, 'verify'])
+                    ->middleware('throttle:20,1,api.partner.auth.card.verify')->name('auth.card.verify');
+
                 Route::post('/auth/phone-check', [V1PartnerOtpAuthController::class, 'lookup'])
                     ->middleware('throttle:60,1,api.partner.auth.phone.check')
                     ->name('auth.phone.check');
@@ -478,6 +509,16 @@ Route::prefix('v1')
                     ->middleware(['throttle:30,1,api.partner.orders.store', \App\Http\Middleware\ApplyShopDelivery::class])
                     ->name('orders.store');
 
+                /* The same promo check for the storefront (its server relays the buyer's token); it throttles its own visitors. */
+                Route::post('/promo/check', \App\Http\Controllers\Api\V1\PromoCheckController::class)
+                    ->middleware('throttle:120,1,api.partner.promo.check')
+                    ->name('promo.check');
+
+                /* Is a card number good for the member price? Yes/no + expiry only (iCafe checkout). Tight throttle: it answers about card numbers. */
+                Route::post('/memberships/check', \App\Http\Controllers\Api\V1\Partner\MemberCardCheckController::class)
+                    ->middleware('throttle:20,1,api.partner.memberships.check')
+                    ->name('memberships.check');
+
                 /* The basket's delivery split by parcel, written nowhere — what the cart and checkout draw. */
                 Route::post('/orders/quote', \App\Http\Controllers\Api\V1\Partner\OrderQuoteController::class)
                     ->middleware('throttle:60,1,api.partner.orders.quote')
@@ -498,6 +539,7 @@ Route::prefix('v1')
                         'deliveryCost' => $delivery['cost'],
                         'deliveryPrice' => $delivery['price'],
                         'deliveryProfit' => round($delivery['price'] - $delivery['cost'], 2),
+                        'promoEnabled' => \App\Support\PromoCodes::offered('products'),
                         'freeDeliveryThreshold' => $delivery['threshold'],
                         /* Extra fee on a cash-on-delivery order; 0 = none, and clients show nothing. */
                         'codFee' => \App\Support\ShopDelivery::codFee(),
@@ -529,7 +571,7 @@ Route::prefix('v1')
                     ->name('memberships.card.back');
             });
 
-        Route::post('/auth/login', [V1AuthController::class, 'login'])->name('auth.login');
+        Route::post('/auth/login', [V1AuthController::class, 'login'])->middleware('throttle:10,1,api.v1.guest.auth.legacy')->name('auth.login');
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/auth/logout', [V1AuthController::class, 'logout'])->name('auth.logout');
 
@@ -595,6 +637,9 @@ Route::prefix('v1')
              * `LoyaltyController`. Points are decided by the backend (config/loyalty.php).
              */
             Route::get('/loyalty', [V1MemberLoyaltyController::class, 'show'])->name('me.loyalty.show');
+            /* Throttled hard: it answers «is this number a player», so it must not be a way to sweep the numbering plan. */
+            Route::post('/loyalty/friends', [V1MemberLoyaltyController::class, 'friends'])
+                ->middleware('throttle:20,60,api.me.loyalty.friends')->name('me.loyalty.friends');
             Route::get('/loyalty/history', [V1MemberLoyaltyController::class, 'history'])->name('me.loyalty.history');
             Route::post('/loyalty/convert', [V1MemberLoyaltyController::class, 'convert'])
                 ->middleware('throttle:20,1,api.me.loyalty.convert')->name('me.loyalty.convert');
@@ -669,6 +714,9 @@ Route::prefix('v1')
             Route::get('/profile', [V1AuthController::class, 'profile'])->name('profile.show');
             Route::put('/profile', [V1AuthController::class, 'updateProfile'])->name('profile.update');
             Route::put('/profile/password', [V1AuthController::class, 'changePassword'])->name('profile.password');
+            /* The sign-in password: only the new one is asked for. */
+            Route::put('/profile/member-password', \App\Http\Controllers\Api\V1\Member\MemberPasswordController::class)
+                ->middleware('throttle:10,1,api.profile.member-password')->name('profile.member-password');
             Route::post('/profile/avatar', [V1AuthController::class, 'updateAvatar'])->name('profile.avatar');
         });
     });

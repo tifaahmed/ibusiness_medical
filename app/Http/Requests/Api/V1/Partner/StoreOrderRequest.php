@@ -92,6 +92,8 @@ class StoreOrderRequest extends FormRequest
             'use_points' => ['nullable', 'boolean'],
             /* The wallet cuts the bill only when the buyer presses for it. */
             'use_wallet' => ['nullable', 'boolean'],
+            /* A discount code typed by the buyer; checked by `PromoCodes` when the order is written. */
+            'promo_code' => ['nullable', 'string', 'max:60'],
 
             'membership_number' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:2000'],

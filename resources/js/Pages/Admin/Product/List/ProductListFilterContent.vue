@@ -28,6 +28,11 @@
           @change="applyFilters()"
         />
       </div>
+
+      <div class="w-full lg:w-48 space-y-2">
+        <label class="text-sm leading-none font-medium" for="product-icafe">On iCafe</label>
+        <Select v-model="filters.icafe" :options="icafeOptions" placeholder="All" id="product-icafe" @change="applyFilters()" />
+      </div>
     </div>
 
     <div class="flex flex-col sm:flex-row gap-2">
@@ -55,7 +60,8 @@ const props = defineProps({
     type: Object,
     default: () => ({
       search: '',
-      creator_id: null
+      creator_id: null,
+      icafe: ''
     })
   },
   creatorOptions: {
@@ -77,18 +83,25 @@ const creatorSelectOptions = computed(() =>
 );
 
 const getInitialFilters = () => {
-  const base = { search: '', creator_id: null };
+  const base = { search: '', creator_id: null, icafe: '' };
   if (props.initialFilters) {
     base.search = props.initialFilters.search || '';
     base.creator_id = props.initialFilters.creator_id ?? null;
+    base.icafe = props.initialFilters.icafe || '';
   }
   if (typeof window !== 'undefined') {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('search')) base.search = urlParams.get('search');
     if (urlParams.get('creator_id')) base.creator_id = urlParams.get('creator_id');
+    if (urlParams.get('icafe')) base.icafe = urlParams.get('icafe');
   }
   return base;
 };
+
+const icafeOptions = [
+  { value: 'yes', label: 'Shown on iCafe' },
+  { value: 'no', label: 'Not on iCafe' },
+];
 
 const filters = ref(getInitialFilters());
 
@@ -106,7 +119,7 @@ const handleSearch = (event) => {
 };
 
 const handleReset = () => {
-  filters.value = { search: '', creator_id: null };
+  filters.value = { search: '', creator_id: null, icafe: '' };
   applyFilters();
 };
 
@@ -115,6 +128,7 @@ const applyFilters = (filterValues = null) => {
   const params = {};
   if (currentFilters.search) params.search = currentFilters.search;
   if (currentFilters.creator_id) params.creator_id = currentFilters.creator_id;
+  if (currentFilters.icafe) params.icafe = currentFilters.icafe;
 
   router.get(route('admin.product.list'), params, {
     preserveState: true,

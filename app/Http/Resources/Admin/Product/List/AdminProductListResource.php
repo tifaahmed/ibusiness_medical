@@ -21,6 +21,7 @@ class AdminProductListResource extends JsonResource
             'name' => $this->getTranslations('name'),
             'short_subject' => $this->getTranslations('short_subject'),
             'slug' => $this->slug,
+            'show_on_icafe' => (bool) $this->show_on_icafe,
             'old_price' => $this->old_price,
             'new_price' => $this->new_price,
             'large_image' => $this->getFirstMediaUrl('large_image'),

@@ -36,6 +36,7 @@ class UpdateProductAction
                 // Absent means the form never asked: keep what the product already says.
                 'is_visible' => Product::normalizeFlag($validated, 'is_visible', $product->is_visible),
                 'is_accessible' => Product::normalizeFlag($validated, 'is_accessible', $product->is_accessible),
+                'show_on_icafe' => Product::normalizeFlag($validated, 'show_on_icafe', (bool) $product->show_on_icafe),
                 'is_purchasable' => Product::normalizeFlag($validated, 'is_purchasable', $product->is_purchasable),
                 'wallet_payable' => Product::normalizeFlag($validated, 'wallet_payable', (bool) $product->wallet_payable),
                 'points_payable' => Product::normalizeFlag($validated, 'points_payable', (bool) $product->points_payable),

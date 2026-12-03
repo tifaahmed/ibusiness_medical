@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'bad_national_id' => 'The national ID must be 14 digits starting with 2 or 3.',
+    'national_id_taken' => 'This national ID already belongs to another card. Please contact customer service.',
+    'password_guessable' => 'The password cannot be your phone number, card number or one repeated character.',
+    'no_member_password' => 'This account has no password yet. Sign in with a code.',
+    'staff_password' => 'Staff passwords are changed from the dashboard.',
+    'member_password_wrong' => 'The password is not right.',
+
     // Shown when a signed-in account has no area it can be sent to (no admin
     // role and no membership page), so the session is ended and the visitor is
     // returned to the login screen.

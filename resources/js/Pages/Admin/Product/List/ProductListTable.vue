@@ -65,6 +65,7 @@
                       >
                         {{ nameIn(product.name, 'en') || '-' }}
                       </Link>
+                      <span v-if="product.show_on_icafe" class="inline-flex items-center rounded-md border border-rose-500/50 bg-rose-500/15 text-rose-500 px-1.5 py-0.5 text-xs font-bold w-fit mt-1" title="Shown on the iCafe site">iCafe</span>
                       <p v-if="nameIn(product.short_subject, 'en')" dir="ltr" class="text-xs text-muted-foreground truncate max-w-[250px]">
                         {{ nameIn(product.short_subject, 'en') }}
                       </p>

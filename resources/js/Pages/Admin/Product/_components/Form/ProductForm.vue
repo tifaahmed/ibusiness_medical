@@ -682,6 +682,11 @@ const availabilityOptions = [
     hint: 'Off: its own page returns "not found", and its card in the listing stops being a link.',
   },
   {
+    key: 'show_on_icafe',
+    label: 'Show on the iCafe site',
+    hint: 'On: this product is sent to the iCafe storefront (icafe-next). Off by default; nothing else about the product changes.',
+  },
+  {
     key: 'is_purchasable',
     label: 'Can be bought',
     hint: 'Off: no add-to-basket button, and any order still carrying it is refused.',
@@ -700,7 +705,7 @@ const activeTab = ref('general');
 // Which tab owns which field — drives the tab error badges and the jump from
 // a row of the validation dialog.
 const TAB_FIELDS = {
-  general: ['name', 'short_subject', 'description', 'old_price', 'new_price', 'cost_price', 'profit_price', 'product_type_id', 'store_id', 'is_visible', 'is_accessible', 'is_purchasable', 'points_payable', 'points_max', 'admin_note', 'tag_ids'],
+  general: ['name', 'short_subject', 'description', 'old_price', 'new_price', 'cost_price', 'profit_price', 'product_type_id', 'store_id', 'is_visible', 'is_accessible', 'show_on_icafe', 'is_purchasable', 'points_payable', 'points_max', 'admin_note', 'tag_ids'],
   media: ['large_image', 'small_image', 'gallery', 'banner_config', 'editor_gallery_paths'],
   seo: ['meta_title', 'meta_description', 'meta_keywords', 'canonical_url', 'og_image'],
 };
@@ -733,6 +738,7 @@ const errorLabels = {
   store_id: 'Store',
   is_visible: 'Visible in the shop',
   is_accessible: 'Product page can be opened',
+  show_on_icafe: 'Show on the iCafe site',
   is_purchasable: 'Can be bought',
   points_payable: 'Accepts a loyalty-points discount',
   admin_note: 'Admin note',

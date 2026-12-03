@@ -36,6 +36,7 @@ class StoreProductAction
                 // A new product is listed, openable and sellable unless said otherwise.
                 'is_visible' => Product::normalizeFlag($validated, 'is_visible', true),
                 'is_accessible' => Product::normalizeFlag($validated, 'is_accessible', true),
+                'show_on_icafe' => Product::normalizeFlag($validated, 'show_on_icafe', false),
                 'is_purchasable' => Product::normalizeFlag($validated, 'is_purchasable', true),
                 'wallet_payable' => Product::normalizeFlag($validated, 'wallet_payable', false),
                 'points_payable' => Product::normalizeFlag($validated, 'points_payable', false),

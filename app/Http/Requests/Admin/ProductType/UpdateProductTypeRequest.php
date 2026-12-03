@@ -24,6 +24,7 @@ class UpdateProductTypeRequest extends FormRequest
         return [
             'name' => 'required|array',
             'name.*' => 'required|string|max:255',
+            'show_on_icafe' => 'nullable|boolean',
         ];
     }
 

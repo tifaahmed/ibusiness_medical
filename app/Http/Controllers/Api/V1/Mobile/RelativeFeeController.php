@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Mobile;
 
 use App\Actions\Payment\SendOrderReceipt;
+use App\Enums\Contact\ContactChannelEnum;
 use App\Enums\FamilyMember\ApprovalStatusEnum;
 use App\Enums\Order\DeliveryStatusEnum;
 use App\Enums\Order\PaymentStatusEnum;
@@ -15,6 +16,9 @@ use App\Models\OrderLog;
 use App\Models\OrderProduct;
 use App\Models\User;
 use App\Support\PaymentMethods;
+use App\Support\Promo\PromoBaskets;
+use App\Support\Promo\PromoRejected;
+use App\Support\PromoCodes;
 use App\Support\RelativeFee;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,6 +52,7 @@ class RelativeFeeController extends Controller
         return response()->json(['data' => [
             'fee' => RelativeFee::fee($card),
             'can_pay' => $reason === null,
+            'promo_enabled' => PromoCodes::offered(PromoCodes::CONTEXT_RELATIVE),
             'reason' => $reason,
             'payment_methods' => PaymentMethods::flags(PaymentMethods::CONTEXT_MEMBERSHIP),
             'waiting' => $reason !== null || $card === null ? [] : $this->payable($card)->map(fn (Membership $m) => [
@@ -87,6 +92,7 @@ class RelativeFeeController extends Controller
             'plan' => ['nullable', Rule::in([RelativeFee::PLAN_MONTH, RelativeFee::PLAN_YEAR])],
             'use_points' => ['nullable', 'boolean'],
             'use_wallet' => ['nullable', 'boolean'],
+            'promo_code' => ['nullable', 'string', 'max:60'],
             'payment_type' => ['required', Rule::in(PaymentTypeEnum::values()), function (string $attribute, mixed $value, \Closure $fail) {
                 if (! in_array($value, PaymentMethods::orderTypes(PaymentMethods::CONTEXT_MEMBERSHIP), true)) {
                     $fail('This payment method is not available right now.');
@@ -153,19 +159,27 @@ class RelativeFeeController extends Controller
 
                 Membership::query()->whereIn('id', $ids)->update(['fee_order_id' => $order->id]);
 
+                $promo = PromoCodes::applyToOrder($order, $data['promo_code'] ?? null, PromoBaskets::relativeFee(
+                    array_values($prices), $planKey, $user, $card, ContactChannelEnum::fromRequest($request)->value,
+                    $request->boolean('use_points'), $request->boolean('use_wallet'), $order->ip_address,
+                ));
+                $due = max(0.0, round($total - ($promo?->goodsDiscount ?? 0), 2));
+
                 // Points are spent only when the member presses «pay with points» (never automatically); the backend counts the pounds.
                 $pointsAmount = 0.0;
                 if ($request->boolean('use_points')) {
-                    $pointsAmount = \App\Support\PointsPayments::applyToOrder($order, $user, \App\Support\PointsPayments::eligible([['amount' => $total, 'cap' => null]]));
+                    $pointsAmount = \App\Support\PointsPayments::applyToOrder($order, $user, \App\Support\PointsPayments::eligible([['amount' => $due, 'cap' => null]]));
                 }
 
                 // The wallet likewise only on a press (`use_wallet`), on what the points left to pay.
                 if ($request->boolean('use_wallet')) {
-                    \App\Support\WalletPayments::applyToOrder($order, $user, max(0.0, round($total - $pointsAmount, 2)));
+                    \App\Support\WalletPayments::applyToOrder($order, $user, max(0.0, round($due - $pointsAmount, 2)));
                 }
 
                 return $order->refresh();
             });
+        } catch (PromoRejected $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             Log::error('Relative fee order could not be placed.', ['user_id' => $user->id, 'message' => $exception->getMessage(), 'trace' => $exception->getTraceAsString()]);
 

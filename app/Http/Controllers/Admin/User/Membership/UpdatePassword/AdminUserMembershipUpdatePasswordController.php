@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ScopesByMembershipCreator;
 use App\Http\Controllers\Controller as BaseController;
 use App\Http\Requests\Admin\User\Membership\UpdateMemberPasswordRequest;
 use App\Models\User;
+use App\Support\MemberPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -23,9 +24,12 @@ class AdminUserMembershipUpdatePasswordController extends BaseController
 
         $this->assertCanManageUser($targetUser);
 
-        $targetUser->update([
-            'password' => Hash::make($validated['password']),
-        ]);
+        // A password staff typed for a member signs them in; one anybody can read off the card does not.
+        if (MemberPassword::isGuessable($targetUser, $validated['password'])) {
+            $targetUser->update(['password' => Hash::make($validated['password'])]);
+        } else {
+            $targetUser->setMemberPassword($validated['password']);
+        }
 
         Log::info('Member password updated by admin', [
             'user_id' => $targetUser->id,

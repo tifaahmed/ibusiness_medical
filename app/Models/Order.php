@@ -30,6 +30,9 @@ class Order extends Model implements HasMedia
     /** Where a storefront order says it came from. */
     public const SOURCE_STOREFRONT = 'storefront';
 
+    /** Orders placed from the iCafe storefront (icafe-next). */
+    public const SOURCE_ICAFE = 'icafe';
+
     /** Orders placed from the app (`StampMobileOrder` sets it, whatever the body says). */
     public const SOURCE_MOBILE_APP = 'mobile_app';
 
@@ -69,6 +72,9 @@ class Order extends Model implements HasMedia
         'points_used',
         'points_amount',
         'points_rate',
+        'promo_code_id',
+        'promo_code',
+        'promo_discount',
         'wallet_refunded_at',
         'total_amount',
         'total_amount_before_discount',
@@ -125,6 +131,7 @@ class Order extends Model implements HasMedia
             'points_used' => 'integer',
             'points_amount' => 'decimal:2',
             'points_rate' => 'float',
+            'promo_discount' => 'decimal:2',
             'wallet_refunded_at' => 'datetime',
             'total_amount' => 'decimal:2',
             'total_amount_before_discount' => 'decimal:2',
@@ -229,6 +236,9 @@ class Order extends Model implements HasMedia
         // The dashboard's bell: every new order, from the website, the app, a physical-card or a relative-fee purchase.
         static::created(fn (Order $order) => AdminNotification::forOrder($order));
 
+        static::deleted(fn (Order $order) => \App\Support\PromoCodes::releaseOrder($order));
+        static::restored(fn (Order $order) => \App\Support\PromoCodes::syncOrder($order));
+
         static::updated(function (Order $order): void {
             $cancelled = $order->wasChanged('payment_status') && $order->payment_status === \App\Enums\Order\PaymentStatusEnum::CANCELED;
             $failed = $order->wasChanged('order_status') && $order->order_status === \App\Enums\Order\OrderStatusEnum::FAILED;
@@ -243,6 +253,11 @@ class Order extends Model implements HasMedia
             // A paid relative-fee order switches its relatives on, for the period, once.
             if ($order->wasChanged('payment_status') && $order->payment_status === \App\Enums\Order\PaymentStatusEnum::ACCEPTED) {
                 \App\Support\RelativeFee::activateFor($order);
+            }
+
+            // A promo code's use follows its order: used once paid, given back when cancelled, refunded, failed or hidden.
+            if ($order->wasChanged(['payment_status', 'order_status', 'hidden_by_customer_at'])) {
+                \App\Support\PromoCodes::syncOrder($order);
             }
 
             if ($cancelled || $failed) {

@@ -45,6 +45,7 @@ class AdminProductEditResource extends JsonResource
             'store_id' => $this->store_id,
             'is_visible' => (bool) $this->is_visible,
             'is_accessible' => (bool) $this->is_accessible,
+            'show_on_icafe' => (bool) $this->show_on_icafe,
             'is_purchasable' => (bool) $this->is_purchasable,
             'wallet_payable' => (bool) $this->wallet_payable,
             'points_payable' => (bool) $this->points_payable,

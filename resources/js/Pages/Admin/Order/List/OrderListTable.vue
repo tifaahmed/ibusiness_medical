@@ -136,8 +136,8 @@
                         v-if="order.channel"
                         data-slot="badge"
                         data-testid="order-channel"
-                        :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs leading-[1.5] w-fit whitespace-nowrap font-bold mt-1', order.channel === 'app' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500' : 'border-border bg-muted/50 text-muted-foreground']"
-                      >{{ order.channel === 'app' ? (t.order?.channel_app || 'Mobile app') : (t.order?.channel_website || 'Deilar website') }}</span>
+                        :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs leading-[1.5] w-fit whitespace-nowrap font-bold mt-1', order.channel === 'icafe' ? 'border-rose-500/50 bg-rose-500/15 text-rose-500' : order.channel === 'app' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500' : 'border-border bg-muted/50 text-muted-foreground']"
+                      >{{ order.channel === 'icafe' ? 'iCafe' : order.channel === 'app' ? (t.order?.channel_app || 'Mobile app') : (t.order?.channel_website || 'Deilar website') }}</span>
                       <span
                         v-for="tag in paymentMethodTags(order)"
                         :key="tag.kind"
@@ -211,6 +211,7 @@
                 </td>
                 <!-- How the order was covered: points / wallet / real money (real money shows what is still due while unpaid) -->
                 <td data-slot="table-cell" class="p-2 align-middle text-center hidden md:table-cell" data-testid="order-points">
+                  <span v-if="order.promo_code" class="chip chip-accent font-mono" dir="ltr">{{ order.promo_code }} −{{ formatPrice(order.promo_discount) }}</span>
                   <div v-if="order.points_amount > 0" class="inline-flex flex-col items-center gap-0.5">
                     <span class="text-sm font-semibold text-amber-500">{{ formatPrice(order.points_amount) }}</span>
                     <span class="text-[11px] text-muted-foreground whitespace-nowrap">{{ order.points_used }} {{ t.order?.paid_points || 'Points' }}</span>

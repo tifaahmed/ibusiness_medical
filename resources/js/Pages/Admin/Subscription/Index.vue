@@ -51,6 +51,7 @@
             <span class="text-xs text-muted-foreground" dir="ltr">{{ row.member_phone }}</span>
             <span :class="['inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs font-medium', methodClass[row.method]]">{{ methodText(row.method) }}</span>
             <span :class="['inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs font-medium', statusClass[row.status]]">{{ statusText(row.status) }}</span>
+            <span v-if="row.promo_code" class="chip chip-accent">{{ t.sidebar?.promo_codes || 'Promo codes' }}: <b class="font-mono" dir="ltr">{{ row.promo_code }}</b> −{{ row.promo_discount.toFixed(2) }}</span>
             <span class="ms-auto text-sm font-semibold tabular-nums">{{ row.amount.toFixed(2) }} EGP · {{ row.months }} {{ t.subscriptions?.months || 'mo' }}</span>
           </div>
 

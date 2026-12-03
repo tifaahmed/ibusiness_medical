@@ -15,8 +15,8 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * A national ID already on a card is never edited directly: the member files a change request
- * (new number + optional ID photos) that lands in the contact inbox, and only an admin's approval changes it.
+ * The profile saves a national ID at once (owner 2026-12-01). The old change-request endpoint stays for older app
+ * builds: it changes nothing until an admin approves.
  * Run on a throwaway database (see AGENTS.md).
  */
 class NationalIdChangeTest extends TestCase
@@ -37,19 +37,19 @@ class NationalIdChangeTest extends TestCase
     }
 
     /** @test */
-    public function a_national_id_already_on_the_card_cannot_be_edited_through_the_profile(): void
+    public function the_profile_replaces_the_id_at_once_but_never_with_a_bad_or_taken_one(): void
     {
         [, $membership] = $this->member();
 
-        $this->putJson('/api/v1/profile', ['national_id' => self::NEW])
-            ->assertStatus(422)
-            ->assertJsonPath('reason', 'national_id_locked');
-
+        $this->putJson('/api/v1/profile', ['national_id' => '12345'])->assertStatus(422)->assertJsonPath('reason', 'bad_national_id');
+        Membership::factory()->create(['national_id' => '29601010303030']);
+        $this->putJson('/api/v1/profile', ['national_id' => '29601010303030'])->assertStatus(422)->assertJsonPath('reason', 'national_id_taken');
+        $this->putJson('/api/v1/profile', ['national_id' => null])->assertOk();
         $this->assertSame(self::OLD, $membership->fresh()->national_id);
 
-        // Saving the same number (the form posts it back) and clearing nothing is fine.
-        $this->putJson('/api/v1/profile', ['name' => 'Ali Hassan', 'national_id' => self::OLD])->assertOk();
-        $this->assertSame(self::OLD, $membership->fresh()->national_id);
+        $this->putJson('/api/v1/profile', ['national_id' => self::NEW])->assertOk();
+        $this->assertSame(self::NEW, $membership->fresh()->national_id);
+        $this->assertSame(0, NationalIdChangeRequest::count());
     }
 
     /** @test */

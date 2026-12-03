@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Mobile;
 
 use App\Actions\Payment\SendOrderReceipt;
 use App\Enums\Address\AddressTypeEnum;
+use App\Enums\Contact\ContactChannelEnum;
 use App\Enums\Order\DeliveryStatusEnum;
 use App\Enums\Order\PaymentStatusEnum;
 use App\Enums\Order\PaymentTypeEnum;
@@ -17,6 +18,9 @@ use App\Models\OrderProduct;
 use App\Models\User;
 use App\Support\PaymentMethods;
 use App\Support\PhysicalCard;
+use App\Support\Promo\PromoBaskets;
+use App\Support\Promo\PromoRejected;
+use App\Support\PromoCodes;
 use App\Support\ShopDelivery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,6 +51,7 @@ class PhysicalCardController extends Controller
             'reason' => $eligibility['reason'],
             'price' => PhysicalCard::price(),
             'shipping_price' => PhysicalCard::shipping(),
+            'promo_enabled' => PromoCodes::offered(PromoCodes::CONTEXT_CARDS),
             'cod_fee' => ShopDelivery::codFee(),
             'max_per_card' => PhysicalCard::MAX_PER_CARD,
             'payment_methods' => PaymentMethods::flags(PaymentMethods::CONTEXT_CARDS),
@@ -132,6 +137,7 @@ class PhysicalCardController extends Controller
             // Points and the wallet are spent only on a press (never automatically), on the cards (never shipping or the COD fee).
             'use_points' => ['nullable', 'boolean'],
             'use_wallet' => ['nullable', 'boolean'],
+            'promo_code' => ['nullable', 'string', 'max:60'],
             'payment_type' => ['required', Rule::in(PaymentTypeEnum::values()), function (string $attribute, mixed $value, \Closure $fail) {
                 if (! in_array($value, PaymentMethods::orderTypes(PaymentMethods::CONTEXT_CARDS), true)) {
                     $fail('This payment method is not available right now.');
@@ -218,17 +224,26 @@ class PhysicalCardController extends Controller
                     }
                 }
 
+                // The promo code first (on the cards, or the shipping), then points and the wallet on the cards that are left.
+                $promo = PromoCodes::applyToOrder($order, $data['promo_code'] ?? null, PromoBaskets::physicalCards(
+                    $subtotal, $shipping, $user, $card, $data['customer_phone'], $data['customer_full_name'],
+                    ContactChannelEnum::fromRequest($request)->value, $request->boolean('use_points'), $request->boolean('use_wallet'), $order->ip_address,
+                ));
+                $cardsDue = max(0.0, round($subtotal - ($promo?->goodsDiscount ?? 0), 2));
+
                 $pointsAmount = 0.0;
                 if ($request->boolean('use_points')) {
-                    $pointsAmount = \App\Support\PointsPayments::applyToOrder($order, $user, \App\Support\PointsPayments::eligible([['amount' => $subtotal, 'cap' => null]]));
+                    $pointsAmount = \App\Support\PointsPayments::applyToOrder($order, $user, \App\Support\PointsPayments::eligible([['amount' => $cardsDue, 'cap' => null]]));
                 }
 
                 if ($request->boolean('use_wallet')) {
-                    \App\Support\WalletPayments::applyToOrder($order, $user, max(0.0, round($subtotal - $pointsAmount, 2)));
+                    \App\Support\WalletPayments::applyToOrder($order, $user, max(0.0, round($cardsDue - $pointsAmount, 2)));
                 }
 
                 return $order->refresh();
             });
+        } catch (PromoRejected $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             Log::error('Physical card order could not be placed.', ['user_id' => $user->id, 'message' => $exception->getMessage(), 'trace' => $exception->getTraceAsString()]);
 

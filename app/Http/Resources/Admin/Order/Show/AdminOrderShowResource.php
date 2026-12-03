@@ -29,6 +29,8 @@ class AdminOrderShowResource extends JsonResource
             'kind' => $this->source === \App\Support\PhysicalCard::SOURCE ? 'cards' : 'products',
 
             'total_paid' => $this->total_paid === null ? null : (float) $this->total_paid,
+            'promo_code' => $this->promo_code,
+            'promo_discount' => (float) $this->promo_discount,
             'wallet_amount' => (float) $this->wallet_amount,
             'points_used' => (int) $this->points_used,
             'points_amount' => (float) $this->points_amount,
@@ -38,6 +40,7 @@ class AdminOrderShowResource extends JsonResource
             'channel' => match (true) {
                 $this->source === \App\Models\Order::SOURCE_MOBILE_APP, $this->source === \App\Support\PhysicalCard::SOURCE => 'app',
                 $this->source === \App\Models\Order::SOURCE_STOREFRONT => 'website',
+                $this->source === \App\Models\Order::SOURCE_ICAFE => 'icafe',
                 default => null,
             },
             'wallet_refunded_at' => $this->wallet_refunded_at?->format('Y-m-d H:i'),

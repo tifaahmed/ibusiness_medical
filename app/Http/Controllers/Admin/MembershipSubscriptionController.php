@@ -56,6 +56,8 @@ class MembershipSubscriptionController extends Controller
                     'status' => $s->status,
                     'amount' => (float) $s->amount,
                     'months' => $s->months,
+                    'promo_code' => $s->promo_code,
+                    'promo_discount' => (float) $s->promo_discount,
                     'reference' => $s->reference,
                     'paymob_transaction_id' => $s->paymob_transaction_id,
                     'paymob_response_code' => $s->paymob_response_code,

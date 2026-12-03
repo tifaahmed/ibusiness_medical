@@ -57,6 +57,23 @@ class User extends Authenticatable implements HasMedia
     {
         static::saving(fn (self $user) => static::guardUnique($user, 'phone', 'This phone number already belongs to another member.'));
 
+        static::saving(function (self $user) {
+            if (! $user->exists) {
+                return;
+            }
+
+            // A new number was never proved by a code (re-writing the same number another way changes nothing).
+            if ($user->isDirty('phone') && ! $user->isDirty('phone_verified_at')
+                && \App\Support\PhoneNumbers::national((string) $user->phone) !== \App\Support\PhoneNumbers::national((string) $user->getOriginal('phone'))) {
+                $user->phone_verified_at = null;
+            }
+
+            // A password written by anything but `setMemberPassword()` is not one the member chose to sign in with.
+            if ($user->isDirty('password') && ! $user->settingMemberPassword) {
+                $user->password_set_at = null;
+            }
+        });
+
         // The member's full name is printed on the soft card: redraw it on the next view.
         static::updated(function (self $user) {
             if ($user->wasChanged('name')) {
@@ -141,11 +158,38 @@ class User extends Authenticatable implements HasMedia
         return [
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
+            'password_set_at' => 'datetime',
             'date_of_birth' => 'date',
             'dashboard_blocked_at' => 'datetime',
             'otp_fixed_code_expires_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /** True only inside {@see self::setMemberPassword()}. */
+    public bool $settingMemberPassword = false;
+
+    /** Staff sign in to the dashboard with their password: the member screens never check or change it. */
+    public function canUseMemberPassword(): bool
+    {
+        return ! $this->roles()->exists();
+    }
+
+    /** Whether this account may sign in to the app / website with a password. */
+    public function hasMemberPassword(): bool
+    {
+        return $this->password_set_at !== null && $this->canUseMemberPassword();
+    }
+
+    public function setMemberPassword(string $password): void
+    {
+        $this->settingMemberPassword = true;
+
+        try {
+            $this->forceFill(['password' => $password, 'password_set_at' => now()])->save();
+        } finally {
+            $this->settingMemberPassword = false;
+        }
     }
 
     /**

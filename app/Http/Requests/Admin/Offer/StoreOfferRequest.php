@@ -51,6 +51,7 @@ class StoreOfferRequest extends FormRequest
             'phone' => 'nullable|string|max:50',
             'price' => 'nullable|numeric|min:0',
             'old_price' => 'nullable|numeric|min:0',
+            'show_on_icafe' => 'nullable|boolean',
             'image'            => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,avif',
             'mobile_image'     => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,avif',
             'thumbnail'        => 'nullable|image|mimes:jpeg,jpg,png,gif,webp,avif',

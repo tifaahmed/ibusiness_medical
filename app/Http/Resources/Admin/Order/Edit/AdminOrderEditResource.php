@@ -31,6 +31,8 @@ class AdminOrderEditResource extends JsonResource
             'total_paid' => $this->total_paid === null ? null : (float) $this->total_paid,
             /* Read-only: how the order was paid. Never posted back. The rate is what THIS order was
                sold at (points / pounds), not today's setting, which the admin may have changed since. */
+            'promo_code' => $this->promo_code,
+            'promo_discount' => (float) $this->promo_discount,
             'wallet_amount' => (float) $this->wallet_amount,
             'points_used' => (int) $this->points_used,
             'points_amount' => (float) $this->points_amount,
