@@ -23,9 +23,11 @@
 
         <div
           v-else-if="key === 'qrcode'"
-          class="pointer-events-none flex h-full w-full items-center justify-center bg-white"
+          class="pointer-events-none flex h-full w-full items-center justify-center overflow-hidden bg-white"
+          :style="{ borderRadius: config.qrcode?.corners === 'rounded' ? '12%' : '0' }"
+          data-testid="back-qr-box"
         >
-          <img v-if="qrShown" :src="qrShown" alt="" style="width: 84%; height: 84%" />
+          <img v-if="qrShown" :src="qrShown" alt="" :style="qrImgStyle" />
         </div>
 
         <div
@@ -116,6 +118,12 @@ function startDrag(event, key, mode) {
 }
 
 const qrImage = ref('');
+// The white border (a fraction of the box on each side) — the same number the server draws with.
+const qrImgStyle = computed(() => {
+  const pad = Math.min(0.3, Math.max(0, Number(props.config.qrcode?.padding ?? 0.08)));
+  const size = `${(1 - pad * 2) * 100}%`;
+  return { width: size, height: size };
+});
 const qrShown = computed(() => (props.config.qrcode?.mode === 'image' ? props.qrUpload : qrImage.value));
 watch(
   () => [props.config.qrcode?.visible, props.config.qrcode?.value],

@@ -33,8 +33,14 @@ class AdminMembershipCardListController extends BaseController
                 });
             })
             ->when($membershipNumber !== '', function ($q) use ($membershipNumber) {
+                // Dashes, spaces and slashes are only printed: "024-200-9-3965" must find the stored "02420093965".
+                $digits = preg_replace('/\D+/', '', $membershipNumber) ?? '';
                 $matchingIds = Membership::withTrashed()
-                    ->where('membership_number', 'like', "%{$membershipNumber}%")
+                    ->when(
+                        $digits !== '',
+                        fn ($q) => $q->whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(membership_number, '-', ''), ' ', ''), '/', ''), '.', '') LIKE ?", ["%{$digits}%"]),
+                        fn ($q) => $q->where('membership_number', 'like', "%{$membershipNumber}%"),
+                    )
                     ->pluck('id')
                     ->all();
 

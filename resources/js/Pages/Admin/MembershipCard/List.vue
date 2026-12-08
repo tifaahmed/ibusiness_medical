@@ -63,6 +63,14 @@
       </FilterAccordion>
 
       <!-- Table -->
+      <div v-if="canBulkDelete && selected.size" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3" data-testid="batch-bulk-bar">
+        <span class="text-sm"><span class="font-semibold tabular-nums" data-testid="batch-selected-count">{{ selected.size }}</span> selected</span>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="h-9 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" @click="clearSelection">Clear</button>
+          <button type="button" class="chip chip-negative h-9 px-3 cursor-pointer" data-testid="batch-bulk-delete" :disabled="bulkBusy" @click="confirmBulkDelete">Delete selected</button>
+        </div>
+      </div>
+
       <div class="rounded-xl border border-border bg-card text-card-foreground overflow-hidden">
         <div v-if="cards.data.length === 0" class="p-10 text-center text-sm text-muted-foreground">
           {{ t.empty || 'No batches yet. Create your first one to generate cards.' }}
@@ -71,6 +79,9 @@
           <table class="w-full text-sm">
             <thead class="bg-muted/50 border-b border-border">
               <tr>
+                <th v-if="canBulkDelete" class="px-3 py-2 w-8">
+                  <input type="checkbox" class="h-4 w-4 cursor-pointer" data-testid="batch-select-page" :disabled="!selectablePage.length" :checked="allPageSelected" :title="'Select every batch on this page that can be deleted'" @change="togglePage" />
+                </th>
                 <th class="px-3 py-2 text-left font-medium">{{ t.table?.col_id || '#' }}</th>
                 <th class="px-3 py-2 text-left font-medium">{{ t.table?.col_batch_name || 'Batch name' }}</th>
                 <th class="px-3 py-2 text-left font-medium">{{ t.table?.col_prefix || 'Prefix' }}</th>
@@ -86,6 +97,17 @@
             </thead>
             <tbody>
               <tr v-for="card in cards.data" :key="card.id" class="border-b border-border hover:bg-muted/30">
+                <td v-if="canBulkDelete" class="px-3 py-2">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                    :data-testid="'batch-pick-' + card.id"
+                    :disabled="!canDeleteBatch(card)"
+                    :checked="selected.has(card.id)"
+                    :title="canDeleteBatch(card) ? 'Select to delete' : 'Has completed cards: it cannot be deleted'"
+                    @change="toggleOne(card)"
+                  />
+                </td>
                 <td class="px-3 py-2 text-muted-foreground">{{ card.id }}</td>
                 <td class="px-3 py-2 font-medium">
                   <Link :href="route('admin.membership-card-patches.show', card.id)" class="hover:text-golden-yellow hover:underline">
@@ -110,15 +132,14 @@
                 <td class="px-3 py-2">{{ card.creator?.name || '—' }}</td>
                 <td class="px-3 py-2 text-muted-foreground">{{ card.created_at }}</td>
                 <td class="px-3 py-2 text-center">
-                  <a
+                  <Link
                     v-if="card.has_pdf"
-                    :href="card.pdf_url"
-                    :download="pdfDownloadName(card)"
+                    :href="route('admin.membership-card-patches.show', { card: card.id, preview: 'stored' })"
                     class="inline-flex items-center gap-1 rounded-md bg-blue-600 text-white border border-blue-700 hover:bg-blue-700 px-2.5 py-1 text-xs font-medium shadow-sm transition-colors"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                    {{ t.table?.action_download || 'Download' }}
-                  </a>
+                    {{ t.table?.action_download || 'Preview PDF' }}
+                  </Link>
                   <span v-else class="text-xs text-muted-foreground">—</span>
                   <!-- Built in the browser from the batch's own page, which starts the download by itself. -->
                   <div class="mt-1 flex flex-wrap items-center justify-center gap-1">
@@ -156,7 +177,9 @@
                     </Link>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1 rounded-md bg-red-600 text-white border border-red-700 hover:bg-red-700 px-2.5 py-1 text-xs font-medium shadow-sm transition-colors cursor-pointer"
+                      :disabled="card.completed_count > 0"
+                      :title="card.completed_count > 0 ? 'Has completed cards: it cannot be deleted' : ''"
+                      class="inline-flex items-center gap-1 rounded-md bg-red-600 text-white border border-red-700 hover:bg-red-700 px-2.5 py-1 text-xs font-medium shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       @click="confirmDelete(card)"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
@@ -272,10 +295,39 @@ const completedPct = computed(() => {
   return `(${Math.round((c / t) * 100)}%)`;
 });
 
-function pdfDownloadName(card) {
-  const raw = card.batch_name?.trim() || `batch-${card.id}`;
-  const safe = raw.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || `batch-${card.id}`;
-  return `${safe}.pdf`;
+// ---- bulk delete: tick batches, delete together. A batch with a completed card can never be ticked. ----
+const canBulkDelete = computed(() => canWrite.value);
+const selected = ref(new Set());
+const bulkBusy = ref(false);
+const canDeleteBatch = (card) => (card.completed_count ?? 0) === 0;
+const selectablePage = computed(() => (props.cards.data || []).filter(canDeleteBatch));
+const allPageSelected = computed(() => selectablePage.value.length > 0 && selectablePage.value.every((c) => selected.value.has(c.id)));
+function toggleOne(card) {
+  if (!canDeleteBatch(card)) return;
+  const next = new Set(selected.value);
+  next.has(card.id) ? next.delete(card.id) : next.add(card.id);
+  selected.value = next;
+}
+function togglePage() {
+  const next = new Set(selected.value);
+  if (allPageSelected.value) selectablePage.value.forEach((c) => next.delete(c.id));
+  else selectablePage.value.forEach((c) => next.add(c.id));
+  selected.value = next;
+}
+function clearSelection() {
+  selected.value = new Set();
+}
+function confirmBulkDelete() {
+  const ids = [...selected.value];
+  if (!ids.length || bulkBusy.value) return;
+  const ok = window.confirm(`Delete ${ids.length} batch(es)?\n\nBatches with a completed card are never deleted and stay where they are. Each deleted batch's row and PDF are removed; members and their numbers stay.`);
+  if (!ok) return;
+  bulkBusy.value = true;
+  router.post(route('admin.membership-card-patches.bulk-destroy'), { ids }, {
+    preserveScroll: true,
+    onSuccess: clearSelection,
+    onFinish: () => { bulkBusy.value = false; },
+  });
 }
 
 function confirmDelete(card) {

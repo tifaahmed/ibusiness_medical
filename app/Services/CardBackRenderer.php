@@ -115,12 +115,12 @@ class CardBackRenderer
         if ($qr['visible'] && ($qr['mode'] ?? 'url') === 'image' && ! empty($qr['image'])) {
             [$x, $y, $w, $h] = $this->box($qr);
             $side = (int) max(16, min($w, $h));
-            imagefilledrectangle($image, (int) $x, (int) $y, (int) $x + $side - 1, (int) $y + $side - 1, imagecolorallocate($image, 255, 255, 255));
-            $pad = (int) ($side * 0.04);
+            $this->fillWhite($image, (int) $x, (int) $y, $side, $this->roundedCorners($qr));
+            $pad = (int) round($side * $this->paddingOf($qr));
             $this->drawImage($image, public_path(ltrim($qr['image'], '/')), $x + $pad, $y + $pad, $side - $pad * 2, $side - $pad * 2);
         } elseif ($qr['visible'] && ($qr['mode'] ?? 'url') !== 'image' && trim((string) $qr['value']) !== '') {
             [$x, $y, $w, $h] = $this->box($cfg['qrcode']);
-            $this->drawQr($image, (string) $cfg['qrcode']['value'], (int) $x, (int) $y, (int) max(16, min($w, $h)));
+            $this->drawQr($image, (string) $cfg['qrcode']['value'], (int) $x, (int) $y, (int) max(16, min($w, $h)), $this->paddingOf($qr), $this->roundedCorners($qr));
         }
 
         $dir = dirname($destination);
@@ -224,14 +224,45 @@ class CardBackRenderer
         imagettftext($image, $size, 0, (int) $left, (int) ($y + ($h + $th) / 2), $color, $font, $text);
     }
 
-    /** QR on a white rounded-feeling square so it scans on any artwork. */
-    private function drawQr(\GdImage $image, string $value, int $x, int $y, int $side): void
+    /** White border around the code, as a fraction of its box (the admin's "White border"). */
+    private function paddingOf(array $qr): float
     {
-        $pad = (int) ($side * 0.08);
-        $white = imagecolorallocate($image, 255, 255, 255);
-        imagefilledrectangle($image, $x, $y, $x + $side - 1, $y + $side - 1, $white);
+        return min(0.3, max(0.0, (float) ($qr['padding'] ?? 0.08)));
+    }
 
-        $inner = $side - $pad * 2;
+    /** The admin's "Corners" switch: true = rounded, false = sharp. */
+    private function roundedCorners(array $qr): bool
+    {
+        return ($qr['corners'] ?? 'sharp') === 'rounded';
+    }
+
+    /** A white square behind the code, sharp or with rounded corners (the radius is 12% of the side, as the editor preview). */
+    private function fillWhite(\GdImage $image, int $x, int $y, int $side, bool $rounded): void
+    {
+        $white = imagecolorallocate($image, 255, 255, 255);
+        if (! $rounded) {
+            imagefilledrectangle($image, $x, $y, $x + $side - 1, $y + $side - 1, $white);
+
+            return;
+        }
+
+        $r = (int) max(2, round($side * 0.12));
+        $right = $x + $side - 1;
+        $bottom = $y + $side - 1;
+        imagefilledrectangle($image, $x + $r, $y, $right - $r, $bottom, $white);
+        imagefilledrectangle($image, $x, $y + $r, $right, $bottom - $r, $white);
+        foreach ([[$x + $r, $y + $r], [$right - $r, $y + $r], [$x + $r, $bottom - $r], [$right - $r, $bottom - $r]] as [$cx, $cy]) {
+            imagefilledellipse($image, $cx, $cy, $r * 2, $r * 2, $white);
+        }
+    }
+
+    /** QR on a white square (sharp or rounded) with the admin's border, so it scans on any artwork. */
+    private function drawQr(\GdImage $image, string $value, int $x, int $y, int $side, float $paddingFraction = 0.08, bool $rounded = false): void
+    {
+        $this->fillWhite($image, $x, $y, $side, $rounded);
+
+        $pad = (int) round($side * $paddingFraction);
+        $inner = max(8, $side - $pad * 2);
         $result = (new Builder)->build(
             new PngWriter, null, null, $value, new Encoding('UTF-8'),
             ErrorCorrectionLevel::Medium, $inner, 0, RoundBlockSizeMode::Margin,

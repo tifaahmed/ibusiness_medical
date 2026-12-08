@@ -434,6 +434,12 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
             ->name('admin.card-templates.destroy');
     });
 
+    Route::middleware('permission:manage card templates')->group(function () {
+        Route::get('/admin/patch-designs', [\App\Http\Controllers\Admin\PatchDesign\AdminPatchDesignController::class, 'index'])->name('admin.patch-designs.index');
+        Route::post('/api/patch-designs/defaults', [\App\Http\Controllers\Admin\PatchDesign\AdminPatchDesignController::class, 'setDefault'])->name('admin.patch-designs.defaults');
+        Route::post('/api/patch-designs/move', [\App\Http\Controllers\Admin\PatchDesign\AdminPatchDesignController::class, 'move'])->name('admin.patch-designs.move');
+    });
+
     Route::middleware('permission:manage card templates|view card templates')->group(function () {
         Route::get('/admin/card-templates', \App\Http\Controllers\Admin\CardTemplate\Index\AdminCardTemplateIndexController::class)
             ->name('admin.card-templates.index');
@@ -464,13 +470,18 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::middleware('permission:view membership card patches|view own membership card patches|view partner membership card patches')->group(function () {
         Route::get('/admin/membership-card-patches', AdminMembershipCardListController::class)->name('admin.membership-card-patches.list');
         Route::get('/admin/membership-card-patches/{card}', AdminMembershipCardShowController::class)->name('admin.membership-card-patches.show');
+        Route::get('/admin/membership-card-patches/{card}/sheet-exports/{name}', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetExportController::class, 'file'])->name('admin.membership-card-patches.sheet-exports.file');
         Route::get('/admin/membership-card-patches/{card}/sheet', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'show'])->name('admin.membership-card-patches.sheet');
     });
     Route::middleware('permission:create membership card patches|create own membership card patches|create partner membership card patches')->group(function () {
         Route::post('/admin/membership-card-patches/{card}/pdf', AdminMembershipCardUploadPdfController::class)->name('admin.membership-card-patches.upload-pdf');
+        Route::post('/admin/membership-card-patches/{card}/sheet-exports/check', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetExportController::class, 'check'])->name('admin.membership-card-patches.sheet-exports.check');
+        Route::post('/admin/membership-card-patches/{card}/sheet-exports', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetExportController::class, 'store'])->name('admin.membership-card-patches.sheet-exports.store');
+        Route::post('/admin/membership-card-patches/{card}/template', [\App\Http\Controllers\Admin\MembershipCard\Template\AdminMembershipCardTemplateController::class, 'update'])->name('admin.membership-card-patches.template.update');
         Route::post('/admin/membership-card-patches/{card}/sheet', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'save'])->name('admin.membership-card-patches.sheet.save');
         Route::post('/admin/membership-card-patches/{card}/sheet-templates', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'storeTemplate'])->name('admin.membership-card-patches.sheet.templates.store');
         Route::delete('/admin/membership-card-patches/{card}/sheet-templates/{template}', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'destroyTemplate'])->name('admin.membership-card-patches.sheet.templates.destroy');
+        Route::post('/admin/membership-card-patches/bulk-delete', [\App\Http\Controllers\Admin\MembershipCard\Delete\AdminMembershipCardBulkDeleteController::class, '__invoke'])->name('admin.membership-card-patches.bulk-destroy');
         Route::delete('/admin/membership-card-patches/{card}', AdminMembershipCardDeleteController::class)->name('admin.membership-card-patches.destroy');
     });
 

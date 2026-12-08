@@ -44,7 +44,12 @@ class AdminMembershipCardSheetController extends BaseController
                 'display_groups' => $card->display_groups,
                 'layout_overrides' => $card->layout_overrides,
                 'partner_logo_url' => $card->getFirstMediaUrl('partner_logo') ?: null,
-                'memberships' => $memberships->map(fn ($m) => ['id' => $m->id, 'membership_number' => $m->membership_number, 'slug' => $m->slug])->values(),
+                'memberships' => $memberships->isNotEmpty()
+                    ? $memberships->map(fn ($m) => ['id' => $m->id, 'membership_number' => $m->membership_number, 'slug' => $m->slug])->values()
+                    // A batch with no member yet only reserves its numbers: draw placeholders from those numbers, so the
+                    // layout can still be edited. The layout is one setting for every batch, so nothing here is saved per member.
+                    : collect(array_slice(\App\Support\BatchNumbers::numbersOf($card), 0, 12))
+                        ->map(fn ($n) => ['id' => null, 'membership_number' => (string) $n, 'slug' => strtolower((string) $n)])->values(),
             ],
             'partner' => $partner ? ['id' => $partner->id, 'title' => $partner->title, 'image' => $partner->image ?: null, 'card_x' => $partner->card_x, 'card_y' => $partner->card_y, 'card_scale' => $partner->card_scale] : null,
             'cardTemplate' => $card->cardTemplate,

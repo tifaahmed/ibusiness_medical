@@ -56,6 +56,10 @@ class AdminMembershipCardShowController extends BaseController
             'card' => (new AdminMembershipCardShowResource($card))->resolve($request),
             'partner' => $partnerPayload,
             'cardTemplate' => $card->cardTemplate,
+            // Every physical design the batch can be switched to (soft designs are for screens only).
+            'physicalTemplates' => \App\Models\CardTemplate::physical()->orderBy('id')->get(['id', 'name', 'status'])
+                ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'status' => $t->status->value])->values(),
+            'canManageTemplate' => $request->user()->canAny(['create membership card patches', 'create own membership card patches', 'create partner membership card patches']),
             'cardPrint' => \App\Support\CardPrint::toArray(),
         ]);
     }

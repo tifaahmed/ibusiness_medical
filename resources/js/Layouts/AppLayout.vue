@@ -396,6 +396,25 @@ const getUserInitials = (name) => {
                 </SidebarLink>
 
                 <SidebarLink
+                    v-if="can('manage card templates')"
+                    :href="route('admin.patch-designs.index')"
+                    :active="route().current('admin.patch-designs.*')"
+                    :is-collapsed="sidebarCollapsed"
+                    icon-animation="animate-icon-breathe"
+                    @click="closeSidebar"
+                >
+                    <template #icon>
+                        <svg class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <rect x="2" y="5" width="20" height="14" rx="2" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+                            <path d="M2 10h20" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+                            <path d="M7 15h4M15 15h2" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+                            <path d="M17 3l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+                        </svg>
+                    </template>
+                    <template #label>{{ t.sidebar?.patch_designs || 'Patch Card Design' }}</template>
+                </SidebarLink>
+
+                <SidebarLink
                     v-if="canAny('manage card templates', 'view card templates')"
                     :href="route('admin.card-templates.index')"
                     :active="route().current('admin.card-templates.*')"

@@ -60,7 +60,8 @@ class AdminMembershipCardCreateController extends BaseController
             // The card design the batch is cut from. Picking a partner selects
             // the `with_partner` design and leaving it empty selects
             // `no_partner`; per-batch tweaks ride on top as `layout_overrides`.
-            'cardTemplates' => $this->cardTemplatesByStatus(),
+            // The patch design page's defaults win; nothing set = the newest design per status.
+            'cardTemplates' => $this->cardTemplatesByStatus(\App\Support\PatchDesigns::defaults()),
             'cardPrint' => \App\Support\CardPrint::toArray(),
         ]);
     }
