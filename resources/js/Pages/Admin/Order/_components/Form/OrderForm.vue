@@ -21,6 +21,7 @@
             required
           />
           <FormSelect
+            v-if="!isRelativeFee"
             v-model="form.delivery_status"
             :label="t.order?.delivery_status || 'Delivery Status'"
             :options="deliveryStatuses"
@@ -28,6 +29,7 @@
             required
           />
           <FormSelect
+            v-if="!isRelativeFee"
             v-model="form.order_status"
             :label="t.order?.order_status || 'Order Status'"
             :options="orderStatusChoices"
@@ -638,6 +640,9 @@ const props = defineProps({
   paymentTypes: { type: Array, default: () => [] },
   products: { type: Array, default: () => [] },
 });
+
+/* A relative-fee order has no delivery and no manual approval: paying it is the approval. */
+const isRelativeFee = computed(() => props.order?.kind === 'relatives');
 
 const page = usePage();
 const locale = computed(() => page.props.locale || 'ar');

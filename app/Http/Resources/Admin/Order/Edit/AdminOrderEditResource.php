@@ -27,6 +27,12 @@ class AdminOrderEditResource extends JsonResource
             /* Read-only on the form: it is the buyer's only credential and the
                only thing they can track the order with. */
             'order_code' => $this->order_code,
+            // 'relatives' orders have no delivery and no manual approval in the form.
+            'kind' => match ($this->source) {
+                \App\Support\PhysicalCard::SOURCE => 'cards',
+                \App\Support\RelativeFee::SOURCE => 'relatives',
+                default => 'products',
+            },
 
             'total_paid' => $this->total_paid === null ? null : (float) $this->total_paid,
             /* Read-only: how the order was paid. Never posted back. The rate is what THIS order was

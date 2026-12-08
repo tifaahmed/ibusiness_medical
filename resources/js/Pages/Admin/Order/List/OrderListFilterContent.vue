@@ -284,6 +284,7 @@ const paymentTypeOptions = computed(() => [
 const kindOptions = computed(() => [
   { value: 'products', label: t.value.order?.kind_products || 'Products' },
   { value: 'cards', label: t.value.order?.kind_cards || 'Physical cards' },
+  { value: 'relatives', label: t.value.order?.kind_relatives || 'Relatives' },
 ]);
 
 const icafeOptions = computed(() => [

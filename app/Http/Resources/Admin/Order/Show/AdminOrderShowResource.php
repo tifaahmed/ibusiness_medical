@@ -26,7 +26,15 @@ class AdminOrderShowResource extends JsonResource
             // When the buyer hid this order from their own list (null = not hidden). The admin still sees it.
             'hidden_by_customer_at' => $this->hidden_by_customer_at?->toAtomString(),
             // What the order is for: 'cards' (physical cards) or 'products' (the shop).
-            'kind' => $this->source === \App\Support\PhysicalCard::SOURCE ? 'cards' : 'products',
+            // Physical-card orders: whose card each line is, primary or relative (and whose), and the card page.
+            'cards' => $this->source === \App\Support\PhysicalCard::SOURCE ? $this->physicalCardsOrdered() : [],
+            // Relative-fee orders: who the money is for — type of relative and what was typed for them.
+            'relatives' => $this->source === \App\Support\RelativeFee::SOURCE ? $this->relativesCovered() : [],
+            'kind' => match ($this->source) {
+                \App\Support\PhysicalCard::SOURCE => 'cards',
+                \App\Support\RelativeFee::SOURCE => 'relatives',
+                default => 'products',
+            },
 
             'total_paid' => $this->total_paid === null ? null : (float) $this->total_paid,
             'promo_code' => $this->promo_code,
@@ -174,5 +182,71 @@ class AdminOrderShowResource extends JsonResource
                it to say so, and to swap Edit for Restore. */
             'deleted_at' => $this->deleted_at?->format('Y-m-d H:i:s'),
         ];
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function relativesCovered(): array
+    {
+        return \App\Models\OrderProduct::query()->where('order_id', $this->id)->where('slug', 'like', 'relative-fee-%')->get()
+            ->map(function (\App\Models\OrderProduct $line) {
+                if (! preg_match('/^relative-fee-(\d+)(?:-(month|year))?$/', (string) $line->slug, $m)) {
+                    return null;
+                }
+                $relative = \App\Models\Membership::query()->with('user')->find((int) $m[1]);
+                if ($relative === null) {
+                    return ['id' => (int) $m[1], 'missing' => true];
+                }
+                $relationship = \App\Enums\FamilyMember\RelationshipEnum::tryFrom((string) $relative->relationship);
+
+                return [
+                    'id' => $relative->id,
+                    'name' => $relative->user?->name,
+                    'relationship' => $relative->relationship,
+                    'relationship_label' => $relationship?->label() ?? $relative->relationship,
+                    'phone' => $relative->user?->phone,
+                    'email' => $relative->user?->email,
+                    'date_of_birth' => $relative->user?->date_of_birth?->format('Y-m-d'),
+                    'national_id' => $relative->national_id,
+                    'membership_number' => $relative->membership_number,
+                    'plan' => $m[2] ?? 'year',
+                    'amount' => (float) $line->line_total,
+                    'added_by' => $relative->added_by,
+                    'state' => $relative->state(),
+                    'expiration_date' => $relative->expiration_date?->format('Y-m-d'),
+                    'user_slug' => $relative->user?->slug,
+                ];
+            })->filter()->values()->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function physicalCardsOrdered(): array
+    {
+        return \App\Models\OrderProduct::query()->where('order_id', $this->id)->where('slug', 'like', 'physical-card-%')->get()
+            ->map(function (\App\Models\OrderProduct $line) {
+                $number = substr((string) $line->slug, strlen('physical-card-'));
+                $card = \App\Models\Membership::query()->with(['user', 'parent.user'])->where('membership_number', $number)->first();
+                if ($card === null) {
+                    return ['membership_number' => $number, 'quantity' => (int) $line->quantity, 'missing' => true];
+                }
+                $isRelative = $card->isRelative();
+                $relationship = \App\Enums\FamilyMember\RelationshipEnum::tryFrom((string) $card->relationship);
+
+                return [
+                    'membership_number' => $card->membership_number,
+                    'quantity' => (int) $line->quantity,
+                    'amount' => (float) $line->line_total,
+                    'name' => $card->user?->name,
+                    'phone' => $card->user?->phone,
+                    'is_relative' => $isRelative,
+                    'relationship_label' => $isRelative ? ($relationship?->label() ?? $card->relationship) : null,
+                    'primary_name' => $isRelative ? $card->parent?->user?->name : null,
+                    'primary_number' => $isRelative ? $card->parent?->membership_number : null,
+                    'primary_phone' => $isRelative ? $card->parent?->user?->phone : null,
+                    'state' => $card->state(),
+                    'expiration_date' => $card->expiration_date?->format('Y-m-d'),
+                    'card_url' => \App\Support\PublicMembershipUrl::forSlug($card->slug ?? $card->membership_number),
+                    'user_slug' => $card->user?->slug,
+                ];
+            })->values()->all();
     }
 }

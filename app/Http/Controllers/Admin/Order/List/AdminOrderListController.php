@@ -54,7 +54,8 @@ class AdminOrderListController extends BaseController
             ->when(! empty($filters['payment_type']), fn ($q) => $q->where('payment_type', $filters['payment_type']))
             // Physical-card orders (`source = physical_card`) vs. shop orders (everything else).
             ->when($filters['kind'] === 'cards', fn ($q) => $q->where('source', PhysicalCard::SOURCE))
-            ->when($filters['kind'] === 'products', fn ($q) => $q->where(fn ($w) => $w->whereNull('source')->orWhere('source', '!=', PhysicalCard::SOURCE)))
+            ->when($filters['kind'] === 'relatives', fn ($q) => $q->where('source', \App\Support\RelativeFee::SOURCE))
+            ->when($filters['kind'] === 'products', fn ($q) => $q->where(fn ($w) => $w->whereNull('source')->orWhereNotIn('source', [PhysicalCard::SOURCE, \App\Support\RelativeFee::SOURCE])))
             // Orders that came from the iCafe storefront (yes) or from anywhere else (no).
             ->when($filters['icafe'] === 'yes', fn ($q) => $q->where('source', Order::SOURCE_ICAFE))
             ->when($filters['icafe'] === 'no', fn ($q) => $q->where(fn ($w) => $w->whereNull('source')->orWhere('source', '!=', Order::SOURCE_ICAFE)))
@@ -93,7 +94,7 @@ class AdminOrderListController extends BaseController
             'delivery_status' => in_array($deliveryStatus, DeliveryStatusEnum::values(), true) ? $deliveryStatus : '',
             'order_status' => in_array($orderStatus, OrderStatusEnum::values(), true) ? $orderStatus : '',
             'payment_type' => in_array($paymentType, PaymentTypeEnum::values(), true) ? $paymentType : '',
-            'kind' => in_array($kind, ['products', 'cards'], true) ? $kind : '',
+            'kind' => in_array($kind, ['products', 'cards', 'relatives'], true) ? $kind : '',
             'icafe' => in_array($request->input('icafe'), ['yes', 'no'], true) ? $request->input('icafe') : '',
             'hidden' => in_array($request->input('hidden'), ['yes', 'no'], true) ? $request->input('hidden') : '',
             'created_from' => $this->normalizeDate($request->input('created_from')),

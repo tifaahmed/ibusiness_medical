@@ -37,6 +37,9 @@ class AdminOrderProductResource extends JsonResource
              * whether the admin gets a link back to the product.
              */
             'product_exists' => $this->product_id !== null && $this->relationLoaded('product') && $this->product !== null,
+            // The store the line was sold under (as archived on the line; the live store when the line has none) and the product's section (its type).
+            'store_name' => $this->store_name ?: ($this->relationLoaded('product') ? $this->product?->store?->getTranslations('title') : null),
+            'section_name' => $this->relationLoaded('product') ? $this->product?->productType?->getTranslations('name') : null,
             'product_slug' => $this->relationLoaded('product') ? $this->product?->slug : null,
         ];
     }

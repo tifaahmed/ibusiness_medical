@@ -38,6 +38,8 @@ class BulkUpdateOrderStatusAction
                same "before", and one of the two logs would be fiction. */
             $orders = Order::query()
                 ->whereIn('id', $ids)
+                // A relative-fee order has no manual approval: paying it is the approval.
+                ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', \App\Support\RelativeFee::SOURCE))
                 ->lockForUpdate()
                 ->get(['id', 'order_code', 'order_status']);
 

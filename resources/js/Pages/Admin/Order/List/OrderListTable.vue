@@ -130,8 +130,8 @@
                       <span v-if="order.hidden_by_customer_at" class="chip chip-warning mt-1" :title="order.hidden_by_customer_at">🙈 {{ t.order?.hidden_by_customer || 'Hidden by the customer' }}</span>
                       <span
                         data-slot="badge"
-                        :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs leading-[1.5] w-fit whitespace-nowrap font-bold mt-1', order.kind === 'cards' ? 'border-amber-400/60 bg-amber-400/15 text-amber-400' : 'border-sky-400/50 bg-sky-400/10 text-sky-400']"
-                      >{{ order.kind === 'cards' ? (t.order?.kind_cards || 'Physical cards') : (t.order?.kind_products || 'Products') }}</span>
+                        :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs leading-[1.5] w-fit whitespace-nowrap font-bold mt-1', order.kind === 'cards' ? 'border-amber-400/60 bg-amber-400/15 text-amber-400' : order.kind === 'relatives' ? 'border-emerald-400/50 bg-emerald-400/10 text-emerald-400' : 'border-sky-400/50 bg-sky-400/10 text-sky-400']"
+                      >{{ order.kind === 'cards' ? (t.order?.kind_cards || 'Physical cards') : order.kind === 'relatives' ? (t.order?.kind_relatives || 'Relatives') : (t.order?.kind_products || 'Products') }}</span>
                       <span
                         v-if="order.channel"
                         data-slot="badge"
@@ -253,7 +253,9 @@
                 </td>
                 <!-- Delivery status badge -->
                 <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap text-center">
+                  <span v-if="order.kind === 'relatives'" class="text-muted-foreground" :title="t.order?.relative_no_delivery || 'No delivery for relatives'">—</span>
                   <span
+                    v-else
                     data-slot="badge"
                     :class="['relative inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs leading-[1.5] w-fit whitespace-nowrap font-medium capitalize', statusClass.delivery[order.delivery_status?.value]]"
                   >
@@ -278,7 +280,9 @@
                 </td>
                 <!-- Order status badge -->
                 <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap text-center">
+                  <span v-if="order.kind === 'relatives'" class="text-muted-foreground" :title="t.order?.relative_no_approval || 'Paying is the approval'">—</span>
                   <span
+                    v-else
                     data-slot="badge"
                     :class="['relative inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs leading-[1.5] w-fit whitespace-nowrap font-medium capitalize', statusClass.order[order.order_status?.value]]"
                   >

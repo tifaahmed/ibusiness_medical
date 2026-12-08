@@ -20,7 +20,11 @@ class AdminOrderListResource extends JsonResource
             // When the buyer hid this order from their own list (null = not hidden). The admin still sees it.
             'hidden_by_customer_at' => $this->hidden_by_customer_at?->toAtomString(),
             // What the order is for: 'cards' (physical cards) or 'products' (the shop).
-            'kind' => $this->source === \App\Support\PhysicalCard::SOURCE ? 'cards' : 'products',
+            'kind' => match ($this->source) {
+                \App\Support\PhysicalCard::SOURCE => 'cards',
+                \App\Support\RelativeFee::SOURCE => 'relatives',
+                default => 'products',
+            },
             /* Where the order came from (the app, or the Deilar website) and how it was covered: real money / wallet / points. */
             'channel' => match (true) {
                 $this->source === \App\Models\Order::SOURCE_MOBILE_APP, $this->source === \App\Support\PhysicalCard::SOURCE => 'app',

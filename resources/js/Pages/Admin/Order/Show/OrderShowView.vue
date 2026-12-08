@@ -38,16 +38,16 @@
                   <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path>
                 </svg>
                 <span class="font-mono text-lg font-semibold break-all">{{ order.order_code }}</span>
-                <span :class="['inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs font-bold', order.kind === 'cards' ? 'border-amber-400/60 bg-amber-400/15 text-amber-400' : 'border-sky-400/50 bg-sky-400/10 text-sky-400']">{{ order.kind === 'cards' ? (t.order?.kind_cards || 'Physical cards') : (t.order?.kind_products || 'Products') }}</span>
+                <span :class="['inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs font-bold', order.kind === 'cards' ? 'border-amber-400/60 bg-amber-400/15 text-amber-400' : order.kind === 'relatives' ? 'border-emerald-400/50 bg-emerald-400/10 text-emerald-400' : 'border-sky-400/50 bg-sky-400/10 text-sky-400']">{{ order.kind === 'cards' ? (t.order?.kind_cards || 'Physical cards') : order.kind === 'relatives' ? (t.order?.kind_relatives || 'Relatives') : (t.order?.kind_products || 'Products') }}</span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:brightness-125 focus:outline-none focus:ring-2 focus:ring-primary/40', statusClass.payment[order.payment_status?.value]]" :title="t.order?.status_click_hint || 'Click for details and history'" @click="statusDialog = 'payment'">
                   {{ paymentStatusLabel(t, order.payment_status) }}
                 </button>
-                <button type="button" :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:brightness-125 focus:outline-none focus:ring-2 focus:ring-primary/40', statusClass.delivery[order.delivery_status?.value]]" :title="t.order?.status_click_hint || 'Click for details and history'" @click="statusDialog = 'delivery'">
+                <button v-if="order.kind !== 'relatives'" type="button" :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:brightness-125 focus:outline-none focus:ring-2 focus:ring-primary/40', statusClass.delivery[order.delivery_status?.value]]" :title="t.order?.status_click_hint || 'Click for details and history'" @click="statusDialog = 'delivery'">
                   {{ deliveryStatusLabel(t, order.delivery_status) }}
                 </button>
-                <button type="button" :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:brightness-125 focus:outline-none focus:ring-2 focus:ring-primary/40', statusClass.order[order.order_status?.value]]" :title="t.order?.status_click_hint || 'Click for details and history'" @click="statusDialog = 'order'">
+                <button v-if="order.kind !== 'relatives'" type="button" :class="['inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium cursor-pointer transition hover:brightness-125 focus:outline-none focus:ring-2 focus:ring-primary/40', statusClass.order[order.order_status?.value]]" :title="t.order?.status_click_hint || 'Click for details and history'" @click="statusDialog = 'order'">
                   {{ orderStatusLabel(t, order.order_status) }}
                 </button>
                 <template v-for="tag in paymentMethodTags(order)" :key="tag.kind">
@@ -423,6 +423,75 @@
           <span class="chip chip-neutral">{{ new Date(order.hidden_by_customer_at).toLocaleString() }}</span>
         </div>
 
+        <!-- Physical-card orders: whose card each line is, who is the primary, and where it is posted. -->
+        <div v-if="order.cards?.length" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm" data-testid="order-cards">
+          <div class="p-3 border-b border-border flex flex-wrap items-center gap-2">
+            <h2 class="text-lg font-semibold">{{ t.order?.cards_title || 'Cards in this order' }}</h2>
+            <span class="chip chip-info">{{ order.cards.length }}</span>
+          </div>
+          <div class="p-3 border-b border-border text-sm space-y-0.5">
+            <p class="text-xs font-medium text-muted-foreground">{{ t.order?.cards_ship_to || 'Send to' }}</p>
+            <p class="font-medium">{{ order.customer_full_name || '—' }} · <span dir="ltr">{{ order.customer_phone || '—' }}</span></p>
+            <p>{{ [order.customer_governorate, order.customer_city, order.customer_address].filter(Boolean).join(' — ') || '—' }}</p>
+            <p v-if="order.customer_address_type?.label" class="text-xs text-muted-foreground">{{ order.customer_address_type.label }}</p>
+          </div>
+          <div class="grid gap-3 p-3 md:grid-cols-2">
+            <div v-for="c in order.cards" :key="c.membership_number" class="rounded-lg border border-border p-3 space-y-1.5 text-sm">
+              <p v-if="c.missing" class="text-muted-foreground">#{{ c.membership_number }} — {{ t.order?.card_missing || 'This card no longer exists' }}</p>
+              <template v-else>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold">{{ c.name || '—' }}</span>
+                  <span :class="['chip', c.is_relative ? 'chip-warning' : 'chip-info']">{{ c.is_relative ? `${t.order?.card_relative || 'Relative'}${c.relationship_label ? ' · ' + c.relationship_label : ''}` : (t.order?.card_primary || 'Primary member') }}</span>
+                  <span class="chip">× {{ c.quantity }} · {{ formatPrice(c.amount) }}</span>
+                </div>
+                <dl class="grid grid-cols-2 gap-x-3 gap-y-1">
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_number || 'Card number' }}</dt><dd dir="ltr" class="text-end font-mono">{{ c.membership_number }}</dd>
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_phone || 'Phone' }}</dt><dd dir="ltr" class="text-end">{{ c.phone || '—' }}</dd>
+                  <template v-if="c.is_relative">
+                    <dt class="text-xs text-muted-foreground">{{ t.order?.card_primary_is || 'Primary member' }}</dt><dd class="text-end">{{ c.primary_name || '—' }}</dd>
+                    <dt class="text-xs text-muted-foreground">{{ t.order?.card_primary_number || 'Primary card' }}</dt><dd dir="ltr" class="text-end font-mono">{{ c.primary_number || '—' }}</dd>
+                    <dt class="text-xs text-muted-foreground">{{ t.order?.card_primary_phone || 'Primary phone' }}</dt><dd dir="ltr" class="text-end">{{ c.primary_phone || '—' }}</dd>
+                  </template>
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_expires || 'Active until' }}</dt><dd dir="ltr" class="text-end">{{ c.expiration_date || '—' }}</dd>
+                </dl>
+                <div class="flex flex-wrap gap-3 text-xs">
+                  <a :href="c.card_url" target="_blank" rel="noopener" class="text-primary underline">{{ t.order?.card_view || 'View the card' }}</a>
+                  <a v-if="c.user_slug" :href="route('admin.user.membership.edit', c.user_slug)" class="text-primary underline">{{ t.order?.relative_open || 'Open the member' }}</a>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Relative-fee orders: which relative each line is for, their type and what was entered. -->
+        <div v-if="order.relatives?.length" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm" data-testid="order-relatives">
+          <div class="p-3 border-b border-border flex items-center gap-2">
+            <h2 class="text-lg font-semibold">{{ t.order?.relatives_title || 'Relatives in this order' }}</h2>
+            <span class="chip chip-info">{{ order.relatives.length }}</span>
+          </div>
+          <div class="grid gap-3 p-3 md:grid-cols-2">
+            <div v-for="r in order.relatives" :key="r.id" class="rounded-lg border border-border p-3 space-y-1.5 text-sm">
+              <p v-if="r.missing" class="text-muted-foreground">#{{ r.id }} — {{ t.order?.relative_missing || 'This relative no longer exists' }}</p>
+              <template v-else>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold">{{ r.name || '—' }}</span>
+                  <span class="chip chip-info">{{ r.relationship_label || r.relationship || '—' }}</span>
+                  <span class="chip">{{ r.plan === 'month' ? (t.order?.relative_plan_month || 'Month') : (t.order?.relative_plan_year || 'Year') }} · {{ formatPrice(r.amount) }}</span>
+                </div>
+                <dl class="grid grid-cols-2 gap-x-3 gap-y-1">
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_phone || 'Phone' }}</dt><dd dir="ltr" class="text-end">{{ r.phone || '—' }}</dd>
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_dob || 'Date of birth' }}</dt><dd dir="ltr" class="text-end">{{ r.date_of_birth || '—' }}</dd>
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_national_id || 'National ID' }}</dt><dd dir="ltr" class="text-end">{{ r.national_id || '—' }}</dd>
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_email || 'Email' }}</dt><dd dir="ltr" class="text-end break-all">{{ r.email || '—' }}</dd>
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_number || 'Card number' }}</dt><dd dir="ltr" class="text-end">{{ r.membership_number || '—' }}</dd>
+                  <dt class="text-xs text-muted-foreground">{{ t.order?.relative_expires || 'Active until' }}</dt><dd dir="ltr" class="text-end">{{ r.expiration_date || '—' }}</dd>
+                </dl>
+                <a v-if="r.user_slug" :href="route('admin.user.membership.edit', r.user_slug)" class="text-xs text-primary underline">{{ t.order?.relative_open || 'Open the relative' }}</a>
+              </template>
+            </div>
+          </div>
+        </div>
+
         <!-- Parcels: the order split by store (or shared warehouse), each with its own shipping and invoice. -->
         <div v-if="shipments.length" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm">
           <div class="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
@@ -487,6 +556,11 @@
                       />
                       <div class="min-w-0">
                         <span class="font-medium block break-words">{{ translatedName(line.name, locale) }}</span>
+                        <!-- Where the product comes from: its store and its section. -->
+                        <span v-if="line.store_name || line.section_name" class="mt-0.5 flex flex-wrap gap-1 text-xs">
+                          <span v-if="line.store_name" class="chip chip-info" data-testid="line-store">{{ t.order?.line_store || 'Store' }}: {{ translatedName(line.store_name, locale) }}</span>
+                          <span v-if="line.section_name" class="chip" data-testid="line-section">{{ t.order?.line_section || 'Section' }}: {{ translatedName(line.section_name, locale) }}</span>
+                        </span>
                         <!-- The catalogue row, while it still exists: an order
                              outlives the product it was sold from. -->
                         <Link
@@ -745,6 +819,7 @@ const shipping = ref(false);
    so it is not offered at all. The server checks all three again. */
 const canShip = computed(() => Boolean(
   canManage.value
+  && props.order.kind !== 'relatives'
   && props.absConfigured
   && !props.order.deleted_at
   && !props.order.abs_awb,
