@@ -28,6 +28,7 @@ const FALLBACK_TEMPLATE_IMAGE = `/images/cards/deilar-card-blank.png?v=${BG_VERS
 const FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap';
 
 const INK = '#000000';
+export const qrFrameOn = (v) => !(v === false || v === 0 || v === '0' || v === 'false');
 const QR_FRAME_COLOR = '#0a1128';
 const QR_FRAME_BORDER = 5 / CARD_W; // as a fraction, so it scales with the card
 const QR_QUIET_ZONE = 22 / 281; // fraction of the QR box left white around the modules
@@ -487,9 +488,12 @@ export async function renderCardCanvas({
     roundedRectPath(ctx, qr.left, qr.top, qr.width, qr.height, box * QR_CORNER_RADIUS);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.lineWidth = QR_FRAME_BORDER * width;
-    ctx.strokeStyle = QR_FRAME_COLOR;
-    ctx.stroke();
+    // The dark frame is optional (template sample_data.qrcode_frame; missing = on, so older designs print unchanged).
+    if (qrFrameOn(values.qrcode_frame)) {
+      ctx.lineWidth = QR_FRAME_BORDER * width;
+      ctx.strokeStyle = QR_FRAME_COLOR;
+      ctx.stroke();
+    }
     ctx.restore();
 
     ctx.drawImage(qrSrc, qr.left + inset, qr.top + inset, qr.width - inset * 2, qr.height - inset * 2);

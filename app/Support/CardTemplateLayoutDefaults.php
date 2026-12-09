@@ -135,6 +135,7 @@ class CardTemplateLayoutDefaults
             'barcode' => 'MEM-1000',
             'qrcode' => PublicMembershipUrl::qrForSlug('mem-1000'),
             'qrcode_color' => '#000000',
+            'qrcode_frame' => true, // the dark border around the QR's white box (false = white box only, no border)
         ];
     }
 

@@ -46,6 +46,7 @@ class CardTemplateRequest extends FormRequest
             'sample_data' => ['nullable', 'array'],
             'sample_data.qrcode' => ['nullable', 'string', 'max:2048'],
             'sample_data.qrcode_color' => ['nullable', 'string', 'max:20'],
+            'sample_data.qrcode_frame' => ['nullable', 'boolean'],
         ];
 
         foreach (CardTemplateLayoutDefaults::fields() as $field) {

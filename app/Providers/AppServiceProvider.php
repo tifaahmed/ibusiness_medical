@@ -27,6 +27,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Store::class, \App\Policies\StorePolicy::class);
+        \Illuminate\Support\Facades\Gate::define('merchant-access', function (User $user): bool {
+            return $user->activeMerchantStores()->exists();
+        });
+
         \Illuminate\Support\Facades\Route::model('change', \App\Models\NationalIdChangeRequest::class);
 
         Vite::prefetch(concurrency: 3);

@@ -85,6 +85,14 @@
             />
           </div>
           <div>
+            <label class="block text-xs font-medium mb-1">Cards per page</label>
+            <select v-model.number="perSheet" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" :disabled="busy" data-testid="cards-per-page">
+              <option :value="10">10 cards per page</option>
+              <option :value="8">8 cards per page</option>
+            </select>
+            <p class="mt-1 text-[11px] text-muted-foreground">For this batch's PDF. The default comes from the print sheet editor.</p>
+          </div>
+          <div>
             <label class="block text-xs font-medium mb-1">Start number <span v-if="!isRandom">*</span></label>
             <input
               v-model.number="form.start_number"
@@ -435,7 +443,7 @@ import { AppLayout } from '@/Pages/Admin/Layout/Layout.js';
 import CardPreview from './_components/CardPreview.vue';
 import CardCodes from './_components/CardCodes.vue';
 import Modal from '@/Components/Modal.vue';
-import { buildBatchAndZip } from './_components/PdfBuilder.js';
+import { buildBatchAndZip, sheetLayout } from './_components/PdfBuilder.js';
 import { cardPrintedNumber, overridePanelDefaults, templateContactText, cardQrValue, cardBarcodeValue, CARD_W, CARD_H } from './_components/cardRenderer.js';
 
 const props = defineProps({
@@ -448,6 +456,10 @@ const props = defineProps({
   /** Printed card size from the project settings (cm). */
   cardPrint: { type: Object, default: () => ({ width: 8.5, height: 5.5, back_width: 8, back_height: 5 }) },
 });
+
+// How many cards go on one A4 page of this batch's PDF (8 or 10). Starts from the saved print-sheet layout.
+const perSheet = ref(props.cardPrint?.sheet?.per_page === 8 ? 8 : 10);
+const printForBatch = computed(() => ({ ...props.cardPrint, sheet: { ...(props.cardPrint?.sheet || {}), per_page: perSheet.value } }));
 
 const form = ref({
   batch_name: '',
@@ -583,7 +595,7 @@ const lastCode = computed(() => printedNumber(lastStored.value));
 
 const pageCount = computed(() => {
   const q = Number(form.value.quantity) || 0;
-  return Math.max(0, Math.ceil(q / 10));
+  return Math.max(0, Math.ceil(q / (sheetLayout(printForBatch.value).perPage || 10)));
 });
 
 const canPreview = computed(() => {
@@ -750,7 +762,7 @@ async function submit() {
       },
       overridesForIndex,
       contactForRender.value,
-      props.cardPrint,
+      printForBatch.value,
     );
 
     triggerDownload(zip, `batch-${data.card.id}.zip`);

@@ -36,12 +36,13 @@ final class CardPrint
 
     public static function backWidth(): float
     {
-        return min(self::cm(self::BACK_WIDTH_CM, 8.0, 1.0, 20.0), self::width());
+        // Owner rule 2026-12-09: the back is ALWAYS the same size as the front. The old stored back size is kept untouched but no longer read.
+        return self::width();
     }
 
     public static function backHeight(): float
     {
-        return min(self::cm(self::BACK_HEIGHT_CM, 5.0, 1.0, 28.0), self::height());
+        return self::height();
     }
 
     /** @return array{width: float, height: float, back_width: float, back_height: float, sheet: array} */
@@ -91,6 +92,7 @@ final class CardPrint
             'side_margin' => $clamp($num($s['side_margin'] ?? null, 0.25), 0.0, 5.0),
             'pin_y' => $clamp($num($s['pin_y'] ?? null, 0.4), 0.1, 5.0),
             'guides' => array_key_exists('guides', $s) ? (bool) $s['guides'] : true,
+            'per_page' => in_array((int) ($s['per_page'] ?? 10), [8, 10], true) ? (int) ($s['per_page'] ?? 10) : 10,
             'cards' => $cards,
         ];
     }

@@ -63,8 +63,8 @@ async function backDataUrl(template, mirrorImage = false) {
 /**
  * Backs only, or fronts + backs, for a whole batch.
  *  - mode 'flipped': one sheet of backs per sheet of fronts, columns mirrored.
- *  - mode 'mirror':  like 'both', but every page is the true mirror image of the
- *                    sheet (artwork turned left-to-right too, columns reversed).
+ *  - mode 'mirror':  like 'both', but each card's picture is turned left-to-right inside its own spot (the page itself is NOT mirrored).
+ *  - mode 'mirrorcards': like 'mirror', but only each card's picture is turned over inside its own spot; the page is not mirrored.
  *  - mode 'both':    sheet of fronts, then the matching mirrored sheet of backs
  *                    (print double-sided, flip on the long edge).
  * The back is drawn at its own width/height (settings), centred in
@@ -75,11 +75,17 @@ async function backDataUrl(template, mirrorImage = false) {
 export async function buildBackPdf(memberships, partner, template, print, mode, onProgress, overridesFor = null, contact = null) {
   if (!memberships.length) throw new Error('No memberships to render');
   const L = sheetLayout(print);
-  const mirror = mode === 'mirror';
+  // Owner rule 2026-12-09: 'mirror' turns each CARD over inside its own spot — the page (card spots, pin, cut lines) is never mirrored,
+  // so the card places stay right. ('mirrorcards' is the same thing under its older name.)
+  const mirror = false;
+  // 'mirrorcards': the artwork of every card is turned left-to-right INSIDE its own spot; the page itself is not mirrored
+  // (card spots, pin and cutting lines stay where the normal sheet has them).
+  const flipCards = mode === 'mirror' || mode === 'mirrorcards';
+  const flipArt = mirror || flipCards;
   // 'fronts': only the fronts of the chosen cards, no back sheets.
   const frontsOnly = mode === 'fronts';
-  const withFronts = mode === 'both' || mirror || frontsOnly;
-  const back = frontsOnly ? null : await backDataUrl(template, mirror);
+  const withFronts = mode === 'both' || mirror || flipCards || frontsOnly;
+  const back = frontsOnly ? null : await backDataUrl(template, flipArt);
   const pdf = new jsPDF({ unit: 'cm', format: 'a4', orientation: 'portrait' });
   const total = memberships.length;
   const steps = frontsOnly ? total : total * 2;
@@ -104,18 +110,18 @@ export async function buildBackPdf(memberships, partner, template, print, mode, 
           contact,
         });
         const r = slotRect(L, k, mirror);
-        const front = mirror ? flippedDataUrl(canvas, canvas.width, canvas.height) : canvas.toDataURL('image/jpeg', 0.92);
+        const front = flipArt ? flippedDataUrl(canvas, canvas.width, canvas.height) : canvas.toDataURL('image/jpeg', 0.92);
         pdf.addImage(front, 'JPEG', r.x, r.y, r.w, r.h, undefined, 'FAST');
         if (onProgress) onProgress((from + k + 1) / steps);
       }
     }
 
     if (frontsOnly) continue;
-    newPage(!mirror);
+    newPage(!(mirror || flipCards));
     for (let k = 0; k < count; k++) {
       // The back sits exactly behind its front, at its own (smaller) printed size, centred in the card's footprint.
       // (In 'mirror' mode the page is the true mirror image, so the back is placed where the unmirrored sheet would have it.)
-      const b = mirror ? backRectUnmirrored(L, k, print) : backRect(L, k, print);
+      const b = (mirror || flipCards) ? backRectUnmirrored(L, k, print) : backRect(L, k, print);
       pdf.addImage(back, 'JPEG', b.x, b.y, b.w, b.h, undefined, 'FAST');
     }
     if (onProgress) onProgress(withFronts ? (from + count + total) / (total * 2) : (from + count) / total);
