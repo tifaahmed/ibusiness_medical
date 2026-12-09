@@ -130,6 +130,7 @@ class AdminMembershipCardSheetController extends BaseController
             'side_margin' => ['nullable', 'numeric'],
             'pin_y' => ['nullable', 'numeric'],
             'guides' => ['nullable', 'boolean'],
+            'per_page' => ['nullable', 'integer', 'in:8,10'],
             'pin_dx' => ['nullable', 'numeric'],
             'h_lines' => ['nullable', 'array', 'max:12'],
             'h_lines.*' => ['nullable', 'numeric'],

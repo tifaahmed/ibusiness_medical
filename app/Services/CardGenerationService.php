@@ -504,7 +504,9 @@ class CardGenerationService
             [255, 255, 255],
         );
 
-        // Draw the dark border.
+        // Draw the dark border (optional: template sample_data.qrcode_frame, missing = on).
+        $frameOn = ! in_array($values['qrcode_frame'] ?? true, [false, 0, '0', 'false'], true);
+        if ($frameOn) {
         $borderColor = $this->hexToRgb(self::QR_FRAME_COLOR);
         imagefilledrectangle(
             $image,
@@ -538,6 +540,7 @@ class CardGenerationService
             (int) ($qr['top'] + $qr['height'] - 1),
             imagecolorallocate($image, $borderColor[0], $borderColor[1], $borderColor[2]),
         );
+        }
 
         // Draw the QR code inside the frame.
         $qrW = imagesx($qrImage);

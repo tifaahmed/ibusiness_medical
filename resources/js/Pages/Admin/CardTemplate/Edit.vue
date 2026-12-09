@@ -142,7 +142,7 @@
                 :style="textStyle(key)"
               >{{ stageText(key) }}</div>
               <!-- Real QR / barcode, generated from the value below the stage. -->
-              <div v-else-if="key === 'qrcode' && qrDataUri" class="w-full h-full bg-white p-[7.8%] pointer-events-none">
+              <div v-else-if="key === 'qrcode' && qrDataUri" class="w-full h-full bg-white p-[7.8%] pointer-events-none" :class="qrFrame ? 'border-2 border-[#0a1128]' : ''">
                 <img :src="qrDataUri" alt="" class="w-full h-full object-contain" />
               </div>
               <img
@@ -295,6 +295,13 @@
                 Sample payload
                 <input v-model="form.sample_data.qrcode" type="text" class="w-full rounded border border-border bg-background px-2 py-1 text-xs" :disabled="busy" />
               </label>
+              <label class="flex items-center gap-2 text-xs font-medium" data-testid="qr-frame-toggle">
+                <input type="checkbox" class="h-4 w-4" :checked="qrFrame" :disabled="busy" @change="form.sample_data.qrcode_frame = $event.target.checked" />
+                Dark frame around the QR code
+              </label>
+              <p class="text-[10px] text-muted-foreground">
+                On = the white box has the dark border. Off = the white box only, no border line.
+              </p>
               <p class="text-[10px] text-muted-foreground">
                 Generated cards encode the member's own page URL; this value is only for previewing.
               </p>
@@ -433,7 +440,7 @@ import { useElementSize } from '@vueuse/core';
 import { AppLayout } from '@/Pages/Admin/Layout/Layout.js';
 import CardPreview from '@/Pages/Admin/MembershipCard/_components/CardPreview.vue';
 import { drawBarcode } from '@/Pages/Admin/MembershipCard/_components/code128.js';
-import { assetUrl } from '@/Pages/Admin/MembershipCard/_components/cardRenderer.js';
+import { assetUrl, qrFrameOn } from '@/Pages/Admin/MembershipCard/_components/cardRenderer.js';
 import { applyDateParts } from '@/Pages/Admin/MembershipCard/_components/dateParts.js';
 
 // How a field's text sits in its box.
@@ -604,6 +611,7 @@ onBeforeUnmount(() => {
 
 // --- Live QR / barcode for the stage, rebuilt whenever their value changes.
 const qrDataUri = ref(null);
+const qrFrame = computed(() => qrFrameOn(form.sample_data.qrcode_frame));
 const barcodeDataUri = ref(null);
 
 const barcodeValue = computed(

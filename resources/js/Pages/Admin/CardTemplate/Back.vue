@@ -38,6 +38,20 @@
             <p v-if="!hasImage" class="text-[11px] text-muted-foreground">No upload — the default Deilar background is used.</p>
             <p v-if="template.back_image_url && !removed.back_image" class="text-[11px] text-muted-foreground">Current: {{ template.back_image_url }}</p>
           </div>
+          <!-- The images already uploaded for this template, shown as they are (click one to open it full size). -->
+          <div class="space-y-2" data-testid="uploaded-images">
+            <h3 class="text-xs font-medium">Uploaded images</h3>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <figure v-for="im in uploadedImages" :key="im.key" class="space-y-1 rounded-lg border border-border p-2" :data-testid="'uploaded-' + im.key">
+                <figcaption class="text-[11px] font-medium">{{ im.label }}</figcaption>
+                <a v-if="im.src" :href="im.src" target="_blank" rel="noopener" class="block overflow-hidden rounded border border-border bg-[repeating-conic-gradient(#e5e7eb_0%_25%,#fff_0%_50%)] bg-[length:16px_16px]">
+                  <img :src="im.src" :alt="im.label" class="block h-auto w-full object-contain" @load="sizes[im.key] = $event.target.naturalWidth + '×' + $event.target.naturalHeight + ' px'" />
+                </a>
+                <div v-else class="flex h-24 items-center justify-center rounded border border-dashed border-border text-[11px] text-muted-foreground">Nothing uploaded</div>
+                <p class="text-[10px] text-muted-foreground tabular-nums" dir="ltr">{{ im.note }}<template v-if="sizes[im.key]"> · {{ sizes[im.key] }}</template></p>
+              </figure>
+            </div>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 gap-4 p-4 xl:grid-cols-4" :class="{ 'opacity-50 pointer-events-none': !cfg.enabled }">
@@ -234,6 +248,14 @@ cfg.hidden = !!cfg.hidden;
 const saving = ref(false);
 const saved = ref(false);
 const flipped = ref(false);
+const sizes = reactive({});
+// What was uploaded for this template (the saved files), not the previews of unsaved picks.
+const uploadedImages = computed(() => [
+  { key: 'empty', label: 'Empty card (front)', src: props.template.card_empty_url || '', note: props.template.card_empty_url ? 'uploaded' : '' },
+  { key: 'back', label: 'Back background', src: props.template.back_image_url || '', note: props.template.back_image_url ? 'uploaded' : '' },
+  { key: 'logo', label: 'Back logo', src: props.template.back_logo_url || '', note: props.template.back_logo_url ? 'uploaded' : '' },
+  { key: 'sample', label: 'Sample card', src: props.template.sample_card_url || '', note: props.template.sample_card_url ? 'uploaded' : '' },
+]);
 const frontSrc = computed(() => props.template.sample_card_url || props.template.card_empty_url || '/images/cards/deilar-card-blank.png');
 const savedAt = ref('');
 const error = ref('');

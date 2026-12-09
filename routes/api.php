@@ -69,6 +69,43 @@ Route::post('/contact-messages', [ContactMessageController::class, 'store'])
 
 // v1: Public JSON API consumed by the mobile app (membership-app-mobile).
 // Same data as the Inertia guest pages, returned as JSON.
+
+// Merchant dashboard API (separate merchant portal; same backend, store-scoped).
+Route::prefix('merchant/v1')
+    ->middleware([\App\Http\Middleware\SetApiLocale::class])
+    ->name('api.merchant.v1.')
+    ->group(function () {
+        Route::post('/auth/login', [\App\Http\Controllers\Api\Merchant\V1\Auth\MerchantAuthController::class, 'login'])
+            ->middleware('throttle:10,1,api.merchant.auth.login')
+            ->name('auth.login');
+
+        Route::middleware(['auth:sanctum', 'throttle:120,1,api.merchant'])->group(function () {
+            Route::get('/auth/me', [\App\Http\Controllers\Api\Merchant\V1\Auth\MerchantAuthController::class, 'me'])->name('auth.me');
+            Route::post('/auth/logout', [\App\Http\Controllers\Api\Merchant\V1\Auth\MerchantAuthController::class, 'logout'])->name('auth.logout');
+            Route::get('/stores', [\App\Http\Controllers\Api\Merchant\V1\MerchantStoreController::class, 'index'])->name('stores.index');
+
+            Route::prefix('stores/{store}')
+                ->middleware(\App\Http\Middleware\EnsureMerchantStoreAccess::class)
+                ->group(function () {
+                    Route::get('/overview', [\App\Http\Controllers\Api\Merchant\V1\MerchantDashboardController::class, 'show'])->name('stores.overview');
+
+                    Route::get('/products', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'index'])->name('stores.products.index');
+                    Route::post('/products', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'store'])->name('stores.products.store');
+                    Route::get('/products/{product}', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'show'])->name('stores.products.show');
+                    Route::put('/products/{product}', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'update'])->name('stores.products.update');
+                    Route::delete('/products/{product}', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'destroy'])->name('stores.products.destroy');
+
+                    Route::get('/orders', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'index'])->name('stores.orders.index');
+                    Route::get('/orders/{order}', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'show'])->name('stores.orders.show');
+                    Route::post('/orders/{order}/accept', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'accept'])->name('stores.orders.accept');
+                    Route::post('/orders/{order}/reject', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'reject'])->name('stores.orders.reject');
+                    Route::post('/orders/{order}/prepare', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'prepare'])->name('stores.orders.prepare');
+                    Route::post('/orders/{order}/ship', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'ship'])->name('stores.orders.ship');
+                    Route::patch('/orders/{order}/status', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'updateStatus'])->name('stores.orders.status');
+                });
+        });
+    });
+
 Route::prefix('v1')
     ->middleware(\App\Http\Middleware\SetApiLocale::class)
     ->name('api.v1.')

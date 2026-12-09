@@ -24,7 +24,9 @@ export const SHEET_DEFAULTS = Object.freeze({
   side_margin: 0.25, // what is left between a column and the paper's edge
   pin_y: 0.4, // the pin mark's centre, measured from the TOP EDGE of the sheet
   guides: true, // thin light cut lines
+  per_page: 10, // how many cards the owner wants on a sheet: 8 or 10 (columns × rows)
 });
+export const PER_PAGE_CHOICES = Object.freeze([8, 10]);
 
 // Floors/limits (cm). The row floor is kept low on purpose: the count is a RULE, and a row is only dropped when
 // top_reserve + 5 × (5.5 + 2 × CELL_PAD_Y_MIN) would not fit, i.e. top_reserve above ~1.8.
@@ -68,6 +70,7 @@ export function normalizeSheet(raw) {
     side_margin: r3(clamp(num(s.side_margin, SHEET_DEFAULTS.side_margin), 0, 5)),
     pin_y: r3(clamp(num(s.pin_y, SHEET_DEFAULTS.pin_y), 0.1, 5)),
     guides: s.guides === undefined ? SHEET_DEFAULTS.guides : Boolean(s.guides),
+    per_page: PER_PAGE_CHOICES.includes(Number(s.per_page)) ? Number(s.per_page) : SHEET_DEFAULTS.per_page,
     cards,
   };
 }
@@ -82,7 +85,10 @@ export function sheetLayout(print) {
   const sheet = normalizeSheet(print?.sheet);
   const cols = Math.max(1, Math.floor((PAGE_W - 2 * sheet.side_margin + MIN_COLUMN_GAP) / (w + MIN_COLUMN_GAP)));
   const avail = PAGE_H - sheet.top_reserve - BOTTOM_RESERVE;
-  const rows = Math.max(1, Math.floor(avail / (h + 2 * CELL_PAD_Y_MIN)));
+  const fitRows = Math.max(1, Math.floor(avail / (h + 2 * CELL_PAD_Y_MIN)));
+  // The owner picks 8 or 10 cards a sheet; fewer rows than fit just gives each card a taller band. Too big a card for the pick = fewer, and the editor says so.
+  const wantRows = Math.max(1, Math.ceil(sheet.per_page / cols));
+  const rows = Math.min(fitRows, wantRows);
   // The rows share the whole band below the strip, so each card is centred vertically in a band of equal height.
   const cellH = avail / rows;
   const gridTop = sheet.top_reserve;
@@ -95,6 +101,7 @@ export function sheetLayout(print) {
     cols,
     rows,
     perPage: cols * rows,
+    wanted: sheet.per_page,
     cellH,
     padY: (cellH - h) / 2,
     colX,
@@ -130,10 +137,9 @@ export function slotRect(L, pos, mirror = false) {
  */
 export function backRect(L, pos, print) {
   const outer = slotRect(L, pos, true);
-  const backW = Number(print?.back_width) > 0 ? Number(print.back_width) : DEFAULT_PRINT.back_width;
-  const backH = Number(print?.back_height) > 0 ? Number(print.back_height) : DEFAULT_PRINT.back_height;
-  const w = Math.min(outer.w, backW);
-  const h = Math.min(outer.h, backH);
+  // Owner rule 2026-12-09: the back is ALWAYS exactly the size of its front (its slot), never smaller, never its own size.
+  const w = outer.w;
+  const h = outer.h;
   return { x: outer.x + (outer.w - w) / 2, y: outer.y + (outer.h - h) / 2, w, h, outer };
 }
 

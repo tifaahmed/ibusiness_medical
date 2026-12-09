@@ -154,6 +154,14 @@ class Store extends Model implements HasMedia
         return $this->hasMany(StoreManager::class)->orderBy('id');
     }
 
+    public function merchantUsers()
+    {
+        return $this->belongsToMany(User::class, 'store_user')
+            ->withPivot(['role', 'status'])
+            ->withTimestamps();
+    }
+
+
     /**
      * Signed contract document (PDF or image), kept in its own media collection.
      */

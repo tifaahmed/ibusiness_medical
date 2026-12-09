@@ -12,8 +12,11 @@
         <div class="flex flex-wrap gap-2">
           <Link :href="route('admin.membership-card-patches.show', card.id)" class="inline-flex h-10 items-center rounded-md border border-border px-3 text-sm hover:bg-muted" data-testid="sheet-back">← {{ t.back || 'Back to the batch' }}</Link>
           <button type="button" class="h-10 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" data-testid="sheet-reset" @click="resetAll">{{ t.reset || 'Back to the standard layout' }}</button>
-          <button type="button" :disabled="exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer" data-testid="sheet-export" :title="'Builds the PDF from what is on the screen (saved or not), keeps a copy on the server and shows where it is'" @click="exportTest">
-            {{ exporting ? `Exporting… ${exportProgress}%` : 'Export test PDF' }}
+          <button type="button" :disabled="exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer" data-testid="sheet-export" :title="'Builds the PDF from what is on the screen (saved or not), keeps a copy on the server and shows where it is'" @click="exportTest('both')">
+            {{ exporting === 'both' ? `Exporting… ${exportProgress}%` : 'Export test PDF' }}
+          </button>
+          <button type="button" :disabled="!!exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-60 cursor-pointer" data-testid="sheet-export-mirror" :title="'Same test PDF, but each card (and back) is turned left-to-right inside its own spot. The page itself is not mirrored.'" @click="exportTest('mirrorcards')">
+            {{ exporting === 'mirrorcards' ? `Exporting… ${exportProgress}%` : 'Export mirrored-cards PDF' }}
           </button>
           <button type="button" :disabled="saving || !dirty || !canSave" :title="canSave ? '' : (t.no_permission || 'You can view the layout but not save it')" class="h-10 min-w-[8rem] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50 cursor-pointer" data-testid="sheet-save" @click="save">
             {{ saving ? (t.saving || 'Saving…') : (t.save || 'Save layout') }}
@@ -49,11 +52,11 @@
             <div class="text-xs font-medium text-muted-foreground">{{ side_.key === 'front' ? (t.front || 'Front') : (t.back_side || 'Back') }}</div>
             <div class="flex flex-wrap items-end gap-2">
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.width || 'Width' }}</span>
-                <input v-model.number="print[side_.w]" type="number" step="0.05" min="1" class="h-11 w-28 rounded-md border border-border bg-background px-2 text-base tabular-nums" :data-testid="'size-' + side_.key + '-w'" /></label>
+                <input v-model.number="print[side_.w]" type="number" step="0.05" min="1" class="h-11 w-28 rounded-md border border-border bg-background px-2 text-base tabular-nums" :disabled="side_.key === 'back'" :data-testid="'size-' + side_.key + '-w'" /></label>
               <span class="pb-3 text-muted-foreground">×</span>
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.height || 'Height' }}</span>
-                <input v-model.number="print[side_.h]" type="number" step="0.05" min="1" class="h-11 w-28 rounded-md border border-border bg-background px-2 text-base tabular-nums" :data-testid="'size-' + side_.key + '-h'" /></label>
-              <button type="button" :disabled="!aspect[side_.key]" class="h-11 rounded-md border border-border px-3 text-xs hover:bg-muted disabled:opacity-40 cursor-pointer" :data-testid="'size-' + side_.key + '-match'" @click="matchHeight(side_)">{{ t.match || 'Match the artwork' }}</button>
+                <input v-model.number="print[side_.h]" type="number" step="0.05" min="1" class="h-11 w-28 rounded-md border border-border bg-background px-2 text-base tabular-nums" :disabled="side_.key === 'back'" :data-testid="'size-' + side_.key + '-h'" /></label>
+              <button type="button" :disabled="side_.key === 'back' || !aspect[side_.key]" class="h-11 rounded-md border border-border px-3 text-xs hover:bg-muted disabled:opacity-40 cursor-pointer" :data-testid="'size-' + side_.key + '-match'" @click="matchHeight(side_)">{{ t.match || 'Match the artwork' }}</button>
             </div>
             <p class="text-xs text-muted-foreground tabular-nums" dir="ltr">
               <template v-if="aspect[side_.key]">artwork {{ aspect[side_.key].w }}×{{ aspect[side_.key].h }} px · ratio {{ aspect[side_.key].ratio.toFixed(3) }} · now {{ ratioNow(side_).toFixed(3) }}
@@ -66,8 +69,8 @@
 
       <!-- The rule, always visible -->
       <div class="flex flex-wrap items-center gap-2 text-xs" data-testid="sheet-count">
-        <span class="chip tabular-nums" :class="L.perPage === 10 ? 'chip-positive' : 'chip-negative'">{{ L.perPage }} {{ t.per_sheet || 'cards per sheet' }}</span>
-        <span v-if="L.perPage !== 10" class="value-negative">{{ t.rule_broken || 'The sheet must hold 10 cards — reduce the top strip or the card size.' }}</span>
+        <span class="chip tabular-nums" :class="L.perPage === L.wanted ? 'chip-positive' : 'chip-negative'">{{ L.perPage }} {{ t.per_sheet || 'cards per sheet' }}</span>
+        <span v-if="L.perPage !== L.wanted" class="value-negative">{{ t.rule_broken || `The sheet is set to ${L.wanted} cards but only ${L.perPage} fit — reduce the top strip or the card size, or choose fewer cards.` }}</span>
         <span v-if="dirty" class="chip chip-warning">{{ t.unsaved || 'Not saved yet' }}</span>
         <span v-else class="chip chip-neutral">{{ t.saved || 'Saved' }}</span>
       </div>
@@ -89,7 +92,7 @@
             <span v-if="side === 'back'" class="text-xs text-muted-foreground">{{ t.back_hint || 'Each back is centred in its card and moves with it — drag a back and the card moves the same way.' }}</span>
           </div>
           <div ref="stage" class="w-full overflow-auto" data-testid="sheet-stage">
-            <div class="relative select-none bg-white shadow" :class="zoom === 'fit' ? 'mx-auto' : ''" :style="{ width: pageW * scale + 'px', height: pageH * scale + 'px' }" data-testid="sheet-page" @pointerdown.self="selected = null">
+            <div class="relative select-none bg-white shadow" :class="zoom === 'fit' ? 'mx-auto' : ''" :style="{ width: pageW * scale + 'px', height: pageH * scale + 'px' }" data-testid="sheet-page" @pointerdown.self="clearSelection">
               <!-- cut lines: drag one (a 12 px strip around each is the handle) -->
               <template v-if="cfg.guides">
                 <div v-for="(y, i) in shapes.hLines" :key="'h' + i" class="absolute left-0 right-0 cursor-row-resize touch-none" :style="{ top: y * scale - 6 + 'px', height: '12px' }" :data-testid="'line-h-' + i"
@@ -109,11 +112,14 @@
               </div>
               <!-- the FRONTS -->
               <template v-if="side === 'front'">
-                <div v-for="(r, i) in rects" :key="'c' + i" class="absolute overflow-hidden cursor-move touch-none" :class="selected === i ? 'ring-2 ring-primary' : 'ring-1 ring-black/10'" :style="boxStyle(r)" :data-testid="'sheet-card-' + i"
+                <div v-for="(r, i) in rects" :key="'c' + i" class="absolute overflow-hidden cursor-move touch-none" :class="group.includes(i) ? 'ring-2 ring-primary' : 'ring-1 ring-black/10'" :style="boxStyle(r)" :data-testid="'sheet-card-' + i"
                      @pointerdown="startDrag(i, $event)" @pointermove="onDrag" @pointerup="endDrag" @pointercancel="endDrag">
                   <div class="pointer-events-none h-full w-full">
                     <CardPreview v-if="printed[i]" :membership="printed[i]" :template="template" :partner="partner" :overrides="cardOverrides" :contact="contact" display-width="100%" />
                     <div v-else class="flex h-full items-center justify-center bg-muted/40 text-[10px] text-muted-foreground">{{ i + 1 }}</div>
+                  </div>
+                  <div v-if="showBox" class="absolute inset-0 pointer-events-none border-2 border-red-600 bg-red-500/30" :data-testid="'front-box-' + i">
+                    <span class="absolute bottom-0.5 right-0.5 rounded bg-red-700 px-1 text-[10px] leading-4 text-white tabular-nums" dir="ltr">{{ round(r.w) }}×{{ round(r.h) }} cm · x {{ round(r.x) }} · y {{ round(r.y) }}</span>
                   </div>
                   <span class="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] leading-4 text-white pointer-events-none">{{ i + 1 }}</span>
                 </div>
@@ -122,8 +128,11 @@
               <template v-else>
                 <div v-for="(b, i) in backs" :key="'k' + i" class="absolute cursor-move touch-none" :style="boxStyle(b.outer)" :data-testid="'sheet-back-' + i"
                      @pointerdown="startDrag(i, $event)" @pointermove="onDrag" @pointerup="endDrag" @pointercancel="endDrag">
-                  <div class="absolute inset-0 border border-dashed" :class="selected === i ? 'border-primary bg-primary/5' : 'border-sky-500/70 bg-sky-500/5'"></div>
+                  <div class="absolute inset-0 border border-dashed" :class="group.includes(i) ? 'border-primary bg-primary/5' : 'border-sky-500/70 bg-sky-500/5'"></div>
                   <img :src="backSrc" alt="" draggable="false" class="absolute object-fill pointer-events-none ring-1 ring-black/20" :style="{ left: (b.x - b.outer.x) * scale + 'px', top: (b.y - b.outer.y) * scale + 'px', width: b.w * scale + 'px', height: b.h * scale + 'px' }" />
+                  <div v-if="showBox" class="absolute pointer-events-none border-2 border-red-600 bg-red-500/30" :style="{ left: (b.x - b.outer.x) * scale + 'px', top: (b.y - b.outer.y) * scale + 'px', width: b.w * scale + 'px', height: b.h * scale + 'px' }" :data-testid="'back-box-' + i">
+                    <span class="absolute bottom-0.5 right-0.5 rounded bg-red-700 px-1 text-[10px] leading-4 text-white tabular-nums" dir="ltr">{{ round(b.w) }}×{{ round(b.h) }} cm · x {{ round(b.x) }} · y {{ round(b.y) }}</span>
+                  </div>
                   <span class="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] leading-4 text-white pointer-events-none">{{ i + 1 }}</span>
                 </div>
               </template>
@@ -136,6 +145,8 @@
           <div class="rounded-xl border border-border bg-card p-3 space-y-3" data-testid="sheet-globals">
             <h2 class="text-sm font-semibold">{{ t.sheet || 'Sheet' }}</h2>
             <div class="grid grid-cols-2 gap-3">
+              <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.per_page || 'Cards per sheet' }}</span>
+                <select v-model.number="cfg.per_page" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base" data-testid="g-per-page"><option :value="10">10</option><option :value="8">8</option></select></label>
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.top_reserve || 'Top strip (pin) cm' }}</span>
                 <input v-model.number="cfg.top_reserve" type="number" step="0.05" min="0.2" max="6" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-top" /></label>
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.side_margin || 'Side margin cm' }}</span>
@@ -146,6 +157,13 @@
                 <input v-model.number="cfg.pin_y" type="number" step="0.05" min="0.1" max="5" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-pin" /></label>
             </div>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="cfg.guides" type="checkbox" class="h-5 w-5" /> {{ t.guides || 'Cut lines' }}</label>
+            <div class="flex flex-wrap items-center gap-2" data-testid="sheet-arrange">
+              <button type="button" class="h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground cursor-pointer" data-testid="align-cards" :title="'Puts every card back exactly in its place in the grid (straight rows and columns, standard size). Only the selected cards when several are selected.'" @click="alignCards">{{ group.length > 1 ? `Align ${group.length} selected cards` : 'Align all cards' }}</button>
+              <button type="button" class="h-11 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" data-testid="select-all" @click="selectAll">Select all</button>
+              <button type="button" class="h-11 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50 cursor-pointer" data-testid="select-none" :disabled="!group.length" @click="clearSelection">Clear</button>
+            </div>
+            <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="showBox" type="checkbox" class="h-5 w-5" data-testid="show-box" /> Show a red see-through box on every card: its size and place on the sheet (front and back)</label>
+            <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="multi" type="checkbox" class="h-5 w-5" data-testid="multi-select" /> Select several cards: tap each one (or hold Ctrl / Shift and click). Selected cards move together.</label>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="moveAll" type="checkbox" class="h-5 w-5" data-testid="move-all" /> {{ t.move_all || 'Drag / nudge moves ALL cards together' }}</label>
           </div>
 
@@ -162,7 +180,7 @@
 
           <!-- Selected card: nudge -->
           <div v-if="selected !== null" class="rounded-xl border border-border bg-card p-3 space-y-2" data-testid="sheet-selected">
-            <div class="text-sm font-semibold">{{ t.card || 'Card' }} {{ selected + 1 }}<span v-if="printed[selected]" class="ms-2 text-xs text-muted-foreground tabular-nums" dir="ltr">{{ printed[selected].membership_number }}</span></div>
+            <div class="text-sm font-semibold">{{ group.length > 1 ? `${group.length} cards selected (they move together)` : `${t.card || "Card"} ${selected + 1}` }}<span v-if="printed[selected]" class="ms-2 text-xs text-muted-foreground tabular-nums" dir="ltr">{{ printed[selected].membership_number }}</span></div>
             <div class="grid grid-cols-3 gap-2 w-40">
               <span></span><button type="button" class="h-11 rounded-md border border-border" @click="nudge(0, -STEP)">↑</button><span></span>
               <button type="button" class="h-11 rounded-md border border-border" @click="nudge(-STEP, 0)">←</button>
@@ -189,11 +207,11 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(r, i) in rects" :key="'row' + i" class="border-t border-border" :class="selected === i ? 'bg-primary/5' : ''" @click="selected = i">
+            <tr v-for="(r, i) in rects" :key="'row' + i" class="border-t border-border" :class="group.includes(i) ? 'bg-primary/5' : ''" @click="pickRow(i, $event)">
               <td class="px-3 py-1.5 tabular-nums">{{ i + 1 }}</td>
               <td class="px-3 py-1.5 font-mono text-xs" dir="ltr">{{ printed[i]?.membership_number || '—' }}</td>
               <td v-for="f in FIELDS" :key="f" class="px-2 py-1">
-                <input :value="round(r[f])" type="number" step="0.05" class="h-10 w-24 rounded-md border border-border bg-background px-2 tabular-nums" :data-testid="'f-' + f + '-' + i" @change="setField(i, f, $event.target.value)" @focus="selected = i" />
+                <input :value="round(r[f])" type="number" step="0.05" class="h-10 w-24 rounded-md border border-border bg-background px-2 tabular-nums" :data-testid="'f-' + f + '-' + i" @change="setField(i, f, $event.target.value)" @focus="selected = i; group = [i]" />
               </td>
               <td class="px-2 py-1"><button type="button" class="text-xs underline" @click.stop="resetCard(i)">{{ t.reset_short || 'reset' }}</button></td>
             </tr>
@@ -235,7 +253,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { AppLayout } from '@/Pages/Admin/Layout/Layout.js';
 import CardPreview from './_components/CardPreview.vue';
@@ -268,12 +286,13 @@ const padArr = (arr, n) => Array.from({ length: n }, (_, i) => Number(arr?.[i]) 
 const fromSaved = (sheet) => {
   const n = normalizeSheet(sheet);
   const cards = Array.from({ length: SLOTS }, (_, i) => ({ dx: 0, dy: 0, w: null, h: null, ...(n.cards[i] || {}) }));
-  return { top_reserve: n.top_reserve, side_margin: n.side_margin, pin_y: n.pin_y, pin_dx: n.pin_dx, guides: n.guides, h_lines: padArr(n.h_lines, 12), v_lines: padArr(n.v_lines, 4), cards };
+  return { top_reserve: n.top_reserve, side_margin: n.side_margin, pin_y: n.pin_y, pin_dx: n.pin_dx, guides: n.guides, per_page: n.per_page, h_lines: padArr(n.h_lines, 12), v_lines: padArr(n.v_lines, 4), cards };
 };
-const printFrom = (p) => ({ width: Number(p?.width) || 8.5, height: Number(p?.height) || 5.5, back_width: Number(p?.back_width) || 8, back_height: Number(p?.back_height) || 5 });
+const printFrom = (p) => { const width = Number(p?.width) || 8.5; const height = Number(p?.height) || 5.5; return { width, height, back_width: width, back_height: height }; }; // the back is always the front's size
 const cfg = reactive(fromSaved(props.cardPrint.sheet));
 const print = reactive(printFrom(props.cardPrint)); // the card sizes — the FIRST thing on the page
-const snapshot = () => ({ top_reserve: cfg.top_reserve, side_margin: cfg.side_margin, pin_y: cfg.pin_y, pin_dx: cfg.pin_dx, guides: cfg.guides, h_lines: [...cfg.h_lines], v_lines: [...cfg.v_lines], cards: cfg.cards.map((c) => ({ dx: c.dx, dy: c.dy, w: c.w, h: c.h })) });
+watch(() => [print.width, print.height], ([w, h]) => { print.back_width = w; print.back_height = h; }); // back = front, always
+const snapshot = () => ({ top_reserve: cfg.top_reserve, side_margin: cfg.side_margin, pin_y: cfg.pin_y, pin_dx: cfg.pin_dx, guides: cfg.guides, per_page: cfg.per_page, h_lines: [...cfg.h_lines], v_lines: [...cfg.v_lines], cards: cfg.cards.map((c) => ({ dx: c.dx, dy: c.dy, w: c.w, h: c.h })) });
 const payload = () => ({ ...normalizeSheet(snapshot()), print: { ...print } });
 const saved = ref(JSON.stringify({ ...normalizeSheet(snapshot()), print: { ...print } }));
 const dirty = computed(() => JSON.stringify(payload()) !== saved.value);
@@ -282,17 +301,18 @@ const dirty = computed(() => JSON.stringify(payload()) !== saved.value);
 const printNow = () => ({ ...props.cardPrint, ...print });
 
 // ---- test export: the PDF exactly as the batch would print it, using the layout on screen (saved or not) -------------
-const exporting = ref(false);
+const exporting = ref(false); // false, or the mode being built ('both' | 'mirrorcards')
 const exportProgress = ref(0);
-async function exportTest() {
+async function exportTest(mode = 'both') {
   if (exporting.value || !printed.value.length) return;
-  exporting.value = true;
+  exporting.value = mode;
   exportProgress.value = 0;
   try {
     // Everything the PDF is drawn from. If it matches the last export, that file is shown again and no PDF is built.
     // `geometry` changes when the drawing rules change, so an export made by an older build is never shown again.
     const inputs = JSON.stringify({
       geometry: 2,
+      mode,
       layout: payload(),
       print: printNow(),
       template: props.cardTemplate,
@@ -312,7 +332,7 @@ async function exportTest() {
       partner.value,
       props.cardTemplate,
       { ...printNow(), sheet: snapshot() },
-      'both',
+      mode,
       (p) => { exportProgress.value = Math.round(p * 100); },
       () => cardOverrides.value,
       contact.value,
@@ -403,7 +423,27 @@ const boxStyle = (r) => ({ left: r.x * scale.value + 'px', top: r.y * scale.valu
 
 // ---- editing -------------------------------------------------------------------------------------------------------
 const selected = ref(null);
+const group = ref([]); // every selected card (indexes); they are dragged and nudged together
+const showBox = ref(true); // red see-through box over every card with its size and place
+const multi = ref(false); // tap-to-add mode, for touch screens where there is no Ctrl key
 const moveAll = ref(false);
+const clearSelection = () => { selected.value = null; group.value = []; };
+const selectAll = () => { group.value = cfg.cards.map((_, k) => k).slice(0, L.value.perPage); selected.value = group.value[0] ?? null; };
+function pickRow(i, e) {
+  if (multi.value || e.ctrlKey || e.metaKey || e.shiftKey) toggleInGroup(i);
+  else { selected.value = i; group.value = [i]; }
+}
+function toggleInGroup(i) {
+  if (group.value.includes(i)) { group.value = group.value.filter((k) => k !== i); if (selected.value === i) selected.value = group.value.at(-1) ?? null; }
+  else { group.value = [...group.value, i]; selected.value = i; }
+}
+// Who moves when card i is moved: everyone (checkbox), else the selected group when i is in it, else just i.
+const movers = (i) => (moveAll.value ? cfg.cards.map((_, k) => k) : group.value.length > 1 && group.value.includes(i) ? group.value : [i]);
+// Puts the cards back on the grid: straight rows and columns, standard size. Several selected = only those.
+function alignCards() {
+  const list = group.value.length > 1 ? group.value : cfg.cards.map((_, k) => k);
+  list.forEach((k) => resetCard(k));
+}
 const side = ref('front'); // which side of the sheet is on screen
 // On the back the sheet is turned over, so dragging something to the right moves it to the LEFT in front terms.
 const dirSign = () => (side.value === 'back' ? -1 : 1);
@@ -412,6 +452,8 @@ const snap = (v) => Math.round(v / STEP) * STEP;
 
 let drag = null;
 function startDrag(i, e) {
+  if (multi.value || e.ctrlKey || e.metaKey || e.shiftKey) { toggleInGroup(i); return; }
+  if (!group.value.includes(i)) group.value = [i];
   selected.value = i;
   drag = { i, sx: e.clientX, sy: e.clientY, base: cfg.cards.map((c) => ({ dx: c.dx, dy: c.dy })) };
   e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -420,7 +462,7 @@ function onDrag(e) {
   if (!drag) return;
   const ddx = snap(((e.clientX - drag.sx) / scale.value) * dirSign());
   const ddy = snap((e.clientY - drag.sy) / scale.value);
-  const targets = moveAll.value ? cfg.cards.map((_, k) => k) : [drag.i];
+  const targets = movers(drag.i);
   targets.forEach((k) => { cfg.cards[k].dx = round(drag.base[k].dx + ddx); cfg.cards[k].dy = round(drag.base[k].dy + ddy); });
 }
 function endDrag(e) {
@@ -430,7 +472,7 @@ function endDrag(e) {
 function nudge(dx, dy) {
   if (selected.value === null) return;
   dx *= dirSign();
-  const targets = moveAll.value ? cfg.cards.map((_, k) => k) : [selected.value];
+  const targets = movers(selected.value);
   targets.forEach((k) => { cfg.cards[k].dx = round(cfg.cards[k].dx + dx); cfg.cards[k].dy = round(cfg.cards[k].dy + dy); });
 }
 // A typed X / Y / width / height for one card. X and Y are absolute on the sheet; they are kept as an offset from the grid's own spot.

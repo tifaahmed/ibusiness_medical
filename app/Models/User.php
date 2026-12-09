@@ -346,4 +346,16 @@ class User extends Authenticatable implements HasMedia
             $q->withTrashed()->where('is_active', false);
         });
     }
+
+    public function merchantStores()
+    {
+        return $this->belongsToMany(\App\Models\Store::class, 'store_user')
+            ->withPivot(['role', 'status'])
+            ->withTimestamps();
+    }
+
+    public function activeMerchantStores()
+    {
+        return $this->merchantStores()->wherePivot('status', 'active');
+    }
 }

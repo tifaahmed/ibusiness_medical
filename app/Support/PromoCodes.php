@@ -348,6 +348,8 @@ final class PromoCodes
             'discount' => $result->discount(),
             'goods_discount' => $result->goodsDiscount,
             'shipping_discount' => $result->shippingDiscount,
+            'min_amount' => $result->promo?->min_amount !== null ? (float) $result->promo->min_amount : ($result->context['min_amount'] ?? null),
+            'max_discount' => $result->promo?->max_discount !== null ? (float) $result->promo->max_discount : null,
         ] + $result->context;
 
         if ($basket !== null) {
