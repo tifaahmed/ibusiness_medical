@@ -176,7 +176,7 @@
               <span class="pb-3 text-muted-foreground">×</span>
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">Frame height cm</span>
                 <input v-model.number="cutH" type="number" step="0.05" min="0.5" class="h-11 w-28 rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="cut-h" /></label>
-              <p class="w-full text-xs text-muted-foreground">The frame is centred on each card and follows it when you move it. Screen only: it is not in the PDF.</p>
+              <p class="w-full text-xs text-muted-foreground">The frame is centred on each card and follows it when you move it. Screen only: it is not in the PDF. The size is remembered.</p>
             </div>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="multi" type="checkbox" class="h-5 w-5" data-testid="multi-select" /> Select several cards: tap each one (or hold Ctrl / Shift and click). Selected cards move together.</label>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="moveAll" type="checkbox" class="h-5 w-5" data-testid="move-all" /> {{ t.move_all || 'Drag / nudge moves ALL cards together' }}</label>
@@ -283,6 +283,7 @@ const props = defineProps({
   cardTemplate: { type: Object, default: null },
   cardPrint: { type: Object, default: () => ({ width: 8.5, height: 5.5, back_width: 8, back_height: 5, sheet: {} }) },
   canSave: { type: Boolean, default: false },
+  cutFrame: { type: Object, default: () => ({ on: false, width: 9.5, height: 6.5 }) }, // remembered on the server
   sheetTemplates: { type: Array, default: () => [] },
 });
 
@@ -439,9 +440,18 @@ const boxStyle = (r) => ({ left: r.x * scale.value + 'px', top: r.y * scale.valu
 // ---- editing -------------------------------------------------------------------------------------------------------
 const selected = ref(null);
 const group = ref([]); // every selected card (indexes); they are dragged and nudged together
-const cutFrame = ref(false); // empty dashed frame = the cutter's size, centred on every card (screen only)
-const cutW = ref(5.4);
-const cutH = ref(8.6);
+const cutFrame = ref(!!props.cutFrame.on); // empty dashed frame = the cutter's size, centred on every card (screen only; remembered)
+const cutW = ref(Number(props.cutFrame.width) || 9.5);
+const cutH = ref(Number(props.cutFrame.height) || 6.5);
+let cutTimer = null;
+watch([cutFrame, cutW, cutH], () => {
+  if (!props.canSave) return;
+  clearTimeout(cutTimer);
+  cutTimer = setTimeout(() => {
+    if (!(Number(cutW.value) >= 0.5) || !(Number(cutH.value) >= 0.5)) return;
+    router.post(route('admin.membership-card-patches.sheet.cut-frame', props.card.id), { on: cutFrame.value, width: Number(cutW.value), height: Number(cutH.value) }, { preserveScroll: true, preserveState: true, only: ['cutFrame'] });
+  }, 600);
+});
 const cutStyle = (r) => {
   const w = Math.max(0.5, Number(cutW.value) || 0.5), h = Math.max(0.5, Number(cutH.value) || 0.5);
   return { left: (r.x + (r.w - w) / 2) * scale.value + 'px', top: (r.y + (r.h - h) / 2) * scale.value + 'px', width: w * scale.value + 'px', height: h * scale.value + 'px' };

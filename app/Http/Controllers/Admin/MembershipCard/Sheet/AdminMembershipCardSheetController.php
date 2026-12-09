@@ -54,6 +54,7 @@ class AdminMembershipCardSheetController extends BaseController
             'partner' => $partner ? ['id' => $partner->id, 'title' => $partner->title, 'image' => $partner->image ?: null, 'card_x' => $partner->card_x, 'card_y' => $partner->card_y, 'card_scale' => $partner->card_scale] : null,
             'cardTemplate' => $card->cardTemplate,
             'cardPrint' => CardPrint::toArray(),
+            'cutFrame' => CardPrint::cutFrame(),
             'sheetTemplates' => CardSheetTemplate::orderBy('name')->get(['id', 'name', 'layout'])->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'layout' => $t->layout])->values(),
             // Saving is a write: the same permissions as creating a batch (the page itself only needs a view permission).
             'canSave' => $request->user()->canAny(['create membership card patches', 'create own membership card patches', 'create partner membership card patches']),
@@ -80,6 +81,23 @@ class AdminMembershipCardSheetController extends BaseController
         Log::info('Card sheet layout saved', ['card_id' => $card->id, 'by' => $request->user()?->id, 'cards' => count($clean['cards'])]);
 
         return back()->with('success', 'Sheet layout saved. Every PDF built from now on uses it.');
+    }
+
+    /** The cut frame (cutter size) is remembered on its own, so it is never typed again; it does not touch the layout or the PDF. */
+    public function saveCutFrame(Request $request, MembershipCard $card): RedirectResponse
+    {
+        $this->assertCanManageCard($card);
+        $data = $request->validate(['on' => ['nullable', 'boolean'], 'width' => ['nullable', 'numeric', 'min:0.5', 'max:40'], 'height' => ['nullable', 'numeric', 'min:0.5', 'max:40']]);
+
+        try {
+            CardPrint::saveCutFrame($data);
+        } catch (\Throwable $e) {
+            Log::error('Failed to save the cut frame', ['card_id' => $card->id, 'error_message' => $e->getMessage(), 'error_trace' => $e->getTraceAsString()]);
+
+            return back()->withErrors(['error' => 'Could not save the cut frame.']);
+        }
+
+        return back();
     }
 
     /** Save the editor's current layout under a name (a preset). It does not change the active layout — Save does that. */

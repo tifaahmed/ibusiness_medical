@@ -24,6 +24,38 @@ final class CardPrint
     /** The sheet layout (position and size of every card on the A4 sheet, strip for the pin, margins) — one JSON setting. */
     public const SHEET = 'card_sheet_layout';
 
+    /** The cutter's frame shown on the sheet editor (screen only): { on, width, height } in cm, one JSON setting. */
+    public const CUT_FRAME = 'card_sheet_cut_frame';
+
+    /** @return array{on: bool, width: float, height: float} */
+    public static function cutFrame(): array
+    {
+        $raw = SiteSettings::get(self::CUT_FRAME, []);
+        $raw = is_array($raw) ? $raw : [];
+        $w = (float) ($raw['width'] ?? 0);
+        $h = (float) ($raw['height'] ?? 0);
+
+        return [
+            'on' => (bool) ($raw['on'] ?? false),
+            'width' => $w > 0 ? max(0.5, min(40.0, round($w, 2))) : 9.5,
+            'height' => $h > 0 ? max(0.5, min(40.0, round($h, 2))) : 6.5,
+        ];
+    }
+
+    /** @return array{on: bool, width: float, height: float} */
+    public static function saveCutFrame(array $raw): array
+    {
+        $old = self::cutFrame();
+        $new = [
+            'on' => array_key_exists('on', $raw) ? (bool) $raw['on'] : $old['on'],
+            'width' => is_numeric($raw['width'] ?? null) && (float) $raw['width'] > 0 ? (float) $raw['width'] : $old['width'],
+            'height' => is_numeric($raw['height'] ?? null) && (float) $raw['height'] > 0 ? (float) $raw['height'] : $old['height'],
+        ];
+        SiteSettings::put(self::CUT_FRAME, $new, Setting::TYPE_JSON, ['en' => 'Cut frame shown on the sheet editor (cutter size, cm)', 'ar' => 'برواز القطع في محرر الورقة (مقاس القطاعة بالسم)']);
+
+        return self::cutFrame();
+    }
+
     public static function width(): float
     {
         return self::cm(self::WIDTH_CM, 8.5, 3.0, 20.0);
