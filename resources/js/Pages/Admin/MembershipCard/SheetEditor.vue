@@ -71,6 +71,8 @@
       <div class="flex flex-wrap items-center gap-2 text-xs" data-testid="sheet-count">
         <span class="chip tabular-nums" :class="L.perPage === L.wanted ? 'chip-positive' : 'chip-negative'">{{ L.perPage }} {{ t.per_sheet || 'cards per sheet' }}</span>
         <span v-if="L.perPage !== L.wanted" class="value-negative">{{ t.rule_broken || `The sheet is set to ${L.wanted} cards but only ${L.perPage} fit — reduce the top strip or the card size, or choose fewer cards.` }}</span>
+        <span v-if="L.fitted" class="value-warning">{{ t.fitted || "The card is taller than its row, so the cards overlap on the sheet." }}</span>
+        <span v-if="L.tooWide" class="value-negative">{{ t.too_wide || "Two cards are wider than the paper: reduce the width." }}</span>
         <span v-if="dirty" class="chip chip-warning">{{ t.unsaved || 'Not saved yet' }}</span>
         <span v-else class="chip chip-neutral">{{ t.saved || 'Saved' }}</span>
       </div>

@@ -524,7 +524,7 @@ async function drawRandom() {
   checking.value = true;
   try {
     const data = await fetchPlan({ random: 1 });
-    randomNumbers.value = data.numbers || [];
+    randomNumbers.value = (data.numbers || []).map((n) => String(n));
   } catch (e) {
     serverError.value = e?.response?.data?.message || 'Could not draw random numbers.';
   } finally {
@@ -613,7 +613,7 @@ const previewItems = computed(() => {
     items.push({
       membership_number: stored,
       display_number: printedNumber(stored),
-      slug_preview: stored.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      slug_preview: String(stored).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
     });
   }
   return items;

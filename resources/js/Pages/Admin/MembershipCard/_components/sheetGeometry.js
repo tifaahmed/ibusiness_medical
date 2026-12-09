@@ -2,8 +2,8 @@
  * The printed sheet's geometry — pure numbers, no DOM and no PDF library, so the PDF builder AND the sheet editor
  * page use exactly the same maths (what the editor shows is what the PDF prints) and it can be tested in plain Node.
  *
- * RULE: a sheet holds 10 cards (2 × 5 of 8.5 × 5.5 cm). Down the sheet A4 has little spare (5 rows of 5.5 cm leave
- * 2.2 cm), so what is left after the top strip is shared by the rows evenly; the cut lines run on the band borders.
+ * RULE: a sheet ALWAYS holds 10 cards, 2 across × 5 down. The card's width and height are kept as typed, even if they overlap
+ * (see sheetLayout). What is left after the top strip is shared by the 5 rows evenly; the cut lines run on the band borders.
  * Across the sheet the two columns hug the paper's left and right edges, all the free width sits in the middle around
  * the cut line.
  *
@@ -33,6 +33,9 @@ export const PER_PAGE_CHOICES = Object.freeze([8, 10]);
 export const CELL_PAD_Y_MIN = 0.04;
 export const MIN_COLUMN_GAP = 1.0;
 const BOTTOM_RESERVE = 0; // the grid runs to the foot of the sheet (a printer that cannot print to the edge will clip the last row)
+const SHEET_COLS = 2; // the sheet is always 2 × 5
+const SHEET_ROWS = 5;
+export const CARDS_PER_SHEET = SHEET_COLS * SHEET_ROWS; // 10, under any card size or layout
 const MAX_CARDS = 40;
 const MAX_H_LINES = 12;
 const MAX_V_LINES = 4;
@@ -76,14 +79,18 @@ export function normalizeSheet(raw) {
 }
 
 /**
- * Sheet geometry for the printed card size (settings CardPrint) and the saved layout (`print.sheet`):
- * as many columns/rows as fit on A4.
+ * Sheet geometry for the printed card size (settings CardPrint) and the saved layout (`print.sheet`).
+ *
+ * The grid is FIXED at 2 columns × 5 rows = 10 cards, whatever the card size or the saved top strip.
+ * The WIDTH and HEIGHT the admin types are always kept exactly, even when that makes the cards overlap.
+ * `fitted` is true when a card is taller than its row, so the cards sit on top of each other;
+ * `tooWide` is true when two cards cannot stand side by side at that width.
  */
 export function sheetLayout(print) {
   const w = Number(print?.width) > 0 ? Number(print.width) : DEFAULT_PRINT.width;
   const h = Number(print?.height) > 0 ? Number(print.height) : DEFAULT_PRINT.height;
   const sheet = normalizeSheet(print?.sheet);
-  const cols = Math.max(1, Math.floor((PAGE_W - 2 * sheet.side_margin + MIN_COLUMN_GAP) / (w + MIN_COLUMN_GAP)));
+  const cols = SHEET_COLS;
   const avail = PAGE_H - sheet.top_reserve - BOTTOM_RESERVE;
   const fitRows = Math.max(1, Math.floor(avail / (h + 2 * CELL_PAD_Y_MIN)));
   // The owner picks 8 or 10 cards a sheet; fewer rows than fit just gives each card a taller band. Too big a card for the pick = fewer, and the editor says so.
@@ -91,10 +98,12 @@ export function sheetLayout(print) {
   const rows = Math.min(fitRows, wantRows);
   // The rows share the whole band below the strip, so each card is centred vertically in a band of equal height.
   const cellH = avail / rows;
-  const gridTop = sheet.top_reserve;
-  // Columns spread from the left edge to the right edge; one column alone sits in the middle.
+  // Taller than its row (with its padding): the card overlaps the one under it.
+  const fitted = h > cellH - 2 * CELL_PAD_Y_MIN;
+  const tooWide = cols * w + (cols - 1) * MIN_COLUMN_GAP > PAGE_W - 2 * sheet.side_margin;
+  // Columns spread from the left edge to the right edge.
   const span = PAGE_W - 2 * sheet.side_margin - w;
-  const colX = (c) => (cols === 1 ? (PAGE_W - w) / 2 : sheet.side_margin + (c * span) / (cols - 1));
+  const colX = (c) => sheet.side_margin + (c * span) / (cols - 1);
   return {
     w,
     h,
@@ -102,10 +111,12 @@ export function sheetLayout(print) {
     rows,
     perPage: cols * rows,
     wanted: sheet.per_page,
+    fitted,
+    tooWide,
     cellH,
     padY: (cellH - h) / 2,
     colX,
-    gridTop,
+    gridTop: sheet.top_reserve,
     gridH: rows * cellH,
     sheet,
     cards: sheet.cards,
