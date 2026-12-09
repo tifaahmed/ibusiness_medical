@@ -41,6 +41,7 @@ class StoreMembershipCardRequest extends FormRequest
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
             // Sequential: start_number (+ skip_taken to step over held numbers). Random: the chosen `numbers`, no start.
             'random' => ['nullable', 'boolean'],
+            'per_page' => ['nullable', 'integer', 'in:8,10'],
             'skip_taken' => ['nullable', 'boolean'],
             'start_number' => [$this->boolean('random') ? 'nullable' : 'required', 'integer', 'min:1'],
             'numbers' => [$this->boolean('random') ? 'required' : 'nullable', 'array', 'max:1000'],
@@ -96,10 +97,7 @@ class StoreMembershipCardRequest extends FormRequest
                         return;
                     }
                 }
-                $held = \App\Support\BatchNumbers::heldAmong($list);
-                if (! empty($held)) {
-                    $v->errors()->add('numbers', 'Some of these numbers were taken meanwhile: '.implode(', ', array_slice($held, 0, 5)).'. Generate the numbers again.');
-                }
+                // A number taken since it was drawn is NOT an error: the action swaps it for a fresh free one (random numbers must end up unique).
 
                 return;
             }

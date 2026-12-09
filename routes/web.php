@@ -471,7 +471,21 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::get('/admin/membership-card-patches', AdminMembershipCardListController::class)->name('admin.membership-card-patches.list');
         Route::get('/admin/membership-card-patches/{card}', AdminMembershipCardShowController::class)->name('admin.membership-card-patches.show');
         Route::get('/admin/membership-card-patches/{card}/sheet-exports/{name}', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetExportController::class, 'file'])->name('admin.membership-card-patches.sheet-exports.file');
+        Route::get('/admin/membership-card-patches/{card}/excel', \App\Http\Controllers\Admin\MembershipCard\Export\AdminMembershipCardExcelController::class)->name('admin.membership-card-patches.excel');
+        Route::get('/admin/membership-card-patches/{card}/print-pages', [\App\Http\Controllers\Admin\MembershipCard\PrintPages\AdminMembershipCardPrintPagesController::class, 'show'])->name('admin.membership-card-patches.print-pages');
         Route::get('/admin/membership-card-patches/{card}/sheet', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'show'])->name('admin.membership-card-patches.sheet');
+    });
+    Route::middleware('permission:view membership card patches|view own membership card patches|view partner membership card patches|create membership card patches|create own membership card patches|create partner membership card patches')->group(function () {
+        Route::get('/admin/card-sheets', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'index'])->name('admin.card-sheets.index');
+        Route::get('/admin/card-sheets/{sheet}/edit', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'edit'])->name('admin.card-sheets.edit');
+    });
+    Route::middleware('permission:create membership card patches|create own membership card patches|create partner membership card patches')->group(function () {
+        Route::post('/admin/card-sheets', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'store'])->name('admin.card-sheets.store');
+        Route::post('/admin/card-sheets/{sheet}/make-default', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'makeDefault'])->name('admin.card-sheets.make-default');
+        Route::post('/admin/card-sheets/{sheet}/duplicate', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'duplicate'])->name('admin.card-sheets.duplicate');
+        Route::post('/admin/card-sheets/cut-frame', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'cutFrame'])->name('admin.card-sheets.cut-frame');
+        Route::put('/admin/card-sheets/{sheet}', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'update'])->name('admin.card-sheets.update');
+        Route::delete('/admin/card-sheets/{sheet}', [\App\Http\Controllers\Admin\MembershipCard\Sheets\AdminCardSheetsController::class, 'destroy'])->name('admin.card-sheets.destroy');
     });
     Route::middleware('permission:create membership card patches|create own membership card patches|create partner membership card patches')->group(function () {
         Route::post('/admin/membership-card-patches/{card}/pdf', AdminMembershipCardUploadPdfController::class)->name('admin.membership-card-patches.upload-pdf');
@@ -480,9 +494,12 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::post('/admin/membership-card-patches/{card}/template', [\App\Http\Controllers\Admin\MembershipCard\Template\AdminMembershipCardTemplateController::class, 'update'])->name('admin.membership-card-patches.template.update');
         Route::post('/admin/membership-card-patches/{card}/sheet', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'save'])->name('admin.membership-card-patches.sheet.save');
         Route::post('/admin/membership-card-patches/{card}/sheet-cut-frame', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'saveCutFrame'])->name('admin.membership-card-patches.sheet.cut-frame');
+        Route::post('/admin/membership-card-patches/{card}/print-pages/mark', [\App\Http\Controllers\Admin\MembershipCard\PrintPages\AdminMembershipCardPrintPagesController::class, 'mark'])->name('admin.membership-card-patches.print-pages.mark');
+        Route::post('/admin/membership-card-patches/{card}/print-pages/undo', [\App\Http\Controllers\Admin\MembershipCard\PrintPages\AdminMembershipCardPrintPagesController::class, 'undo'])->name('admin.membership-card-patches.print-pages.undo');
         Route::post('/admin/membership-card-patches/{card}/sheet-templates', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'storeTemplate'])->name('admin.membership-card-patches.sheet.templates.store');
         Route::delete('/admin/membership-card-patches/{card}/sheet-templates/{template}', [\App\Http\Controllers\Admin\MembershipCard\Sheet\AdminMembershipCardSheetController::class, 'destroyTemplate'])->name('admin.membership-card-patches.sheet.templates.destroy');
         Route::post('/admin/membership-card-patches/bulk-delete', [\App\Http\Controllers\Admin\MembershipCard\Delete\AdminMembershipCardBulkDeleteController::class, '__invoke'])->name('admin.membership-card-patches.bulk-destroy');
+        Route::delete('/admin/membership-card-patches/{card}/numbers', \App\Http\Controllers\Admin\MembershipCard\Delete\AdminMembershipCardNumberDeleteController::class)->name('admin.membership-card-patches.numbers.destroy');
         Route::delete('/admin/membership-card-patches/{card}', AdminMembershipCardDeleteController::class)->name('admin.membership-card-patches.destroy');
     });
 
@@ -620,6 +637,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::middleware('permission:manage memberships|manage own memberships|manage partner memberships|view memberships')->group(function () {
         Route::get('/admin/user/membership', AdminUserMembershipListController::class)->name('admin.user.membership.list');
         Route::get('/admin/user/membership/trash', AdminUserMembershipTrashController::class)->name('admin.user.membership.trash');
+        Route::get('/admin/user/membership/print-cards', \App\Http\Controllers\Admin\User\Membership\PrintCards\AdminMembershipPrintCardsSelectController::class)->name('admin.user.membership.print-cards');
+        Route::get('/admin/user/membership/print-cards/sheet', [\App\Http\Controllers\Admin\User\Membership\PrintCards\AdminMembershipPrintCardsSheetController::class, 'page'])->name('admin.user.membership.print-cards.sheet');
+        Route::post('/admin/user/membership/print-cards/data', [\App\Http\Controllers\Admin\User\Membership\PrintCards\AdminMembershipPrintCardsSheetController::class, 'data'])->name('admin.user.membership.print-cards.data');
         Route::get('/admin/user/membership/{user}', AdminUserMembershipShowController::class)->name('admin.user.membership.show');
         Route::get('/admin/user/membership/{user}/logs', AdminUserMembershipLogsController::class)->name('admin.user.membership.logs');
         Route::get('/admin/user/membership/{user}/trials', \App\Http\Controllers\Admin\User\Membership\Trials\AdminUserMembershipTrialsController::class)->name('admin.user.membership.trials');

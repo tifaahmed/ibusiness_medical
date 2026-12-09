@@ -60,7 +60,7 @@ class AdminMembershipCardShowController extends BaseController
             'physicalTemplates' => \App\Models\CardTemplate::physical()->orderBy('id')->get(['id', 'name', 'status'])
                 ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'status' => $t->status->value])->values(),
             'canManageTemplate' => $request->user()->canAny(['create membership card patches', 'create own membership card patches', 'create partner membership card patches']),
-            'cardPrint' => \App\Support\CardPrint::toArray(),
+            'cardPrint' => \App\Support\CardPrint::forBatch($card),
         ]);
     }
 

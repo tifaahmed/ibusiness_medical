@@ -77,6 +77,17 @@ final class CardPrint
         return self::height();
     }
 
+    /** The print settings for ONE batch: the same, but with the cards per page that batch was made with (8 / 10), when it has one. */
+    public static function forBatch(?\App\Models\MembershipCard $card): array
+    {
+        $p = self::toArray();
+        if ($card && in_array((int) $card->per_page, [8, 10], true)) {
+            $p['sheet']['per_page'] = (int) $card->per_page;
+        }
+
+        return $p;
+    }
+
     /** @return array{width: float, height: float, back_width: float, back_height: float, sheet: array} */
     public static function toArray(): array
     {
@@ -116,15 +127,23 @@ final class CardPrint
 
         $lines = fn ($arr, int $max) => array_map(fn ($v) => $clamp($num($v, 0.0), -15.0, 15.0), array_slice(array_values(is_array($arr) ? $arr : []), 0, $max));
 
+        $kind = \App\Enums\Card\SheetPerPageEnum::tryFromAny($s['per_page'] ?? null);
+        $d = $kind->defaults();
+
         return [
             'h_lines' => $lines($s['h_lines'] ?? null, 12),
             'v_lines' => $lines($s['v_lines'] ?? null, 4),
             'pin_dx' => $clamp($num($s['pin_dx'] ?? null, 0.0), -10.0, 10.0),
-            'top_reserve' => $clamp($num($s['top_reserve'] ?? null, 1.5), 0.2, 6.0),
-            'side_margin' => $clamp($num($s['side_margin'] ?? null, 0.25), 0.0, 5.0),
-            'pin_y' => $clamp($num($s['pin_y'] ?? null, 0.4), 0.1, 5.0),
+            'top_reserve' => $clamp($num($s['top_reserve'] ?? null, $d['top_reserve']), 0.2, 6.0),
+            'side_margin' => $clamp($num($s['side_margin'] ?? null, $d['side_margin']), 0.0, 5.0),
+            'pin_y' => $clamp($num($s['pin_y'] ?? null, $d['pin_y']), 0.1, 5.0),
+            'gap_x' => $clamp($num($s['gap_x'] ?? null, 0.0), -5.0, 5.0),
+            'gap_y' => $clamp($num($s['gap_y'] ?? null, 0.0), -3.0, 3.0),
+            'line_mode' => ($s['line_mode'] ?? null) === 'long' ? 'long' : 'both',
+            'line_mm' => $clamp($num($s['line_mm'] ?? null, 0.12), 0.05, 2.0),
+            'line_dark' => $clamp($num($s['line_dark'] ?? null, 22.0), 5.0, 100.0),
             'guides' => array_key_exists('guides', $s) ? (bool) $s['guides'] : true,
-            'per_page' => in_array((int) ($s['per_page'] ?? 10), [8, 10], true) ? (int) ($s['per_page'] ?? 10) : 10,
+            'per_page' => $kind->value,
             'cards' => $cards,
         ];
     }
@@ -160,6 +179,30 @@ final class CardPrint
         SiteSettings::put(self::SHEET, $clean, Setting::TYPE_JSON, ['en' => 'Printed card sheet layout (edited on the batch "Sheet editor" page)', 'ar' => 'تخطيط ورقة طباعة الكروت (يتعدل من صفحة محرر الورقة في الدفعة)']);
 
         return $clean;
+    }
+
+    public const DEFAULT_SHEET_ID = 'card_sheet_default_id';
+
+    /** The sheet design chosen as the one batches print with (0 / missing = none chosen: the batch layout saved from the batch editor). */
+    public static function defaultSheetId(): int
+    {
+        return (int) SiteSettings::get(self::DEFAULT_SHEET_ID, 0);
+    }
+
+    public static function setDefaultSheetId(int $id): void
+    {
+        SiteSettings::put(self::DEFAULT_SHEET_ID, $id, Setting::TYPE_NUMBER, ['en' => 'Sheet design batches print with (0 = the batch layout)', 'ar' => 'تصميم الشيت الذي تطبع به الدفعات (0 = تخطيط الدفعة)']);
+    }
+
+    /** Make a sheet design the one batches print with: its layout and card size become the batch layout (re-run after the sheet is edited). */
+    public static function applySheetAsDefault(\App\Models\CardSheetTemplate $t): void
+    {
+        $l = is_array($t->layout) ? $t->layout : [];
+        if (is_array($l['print'] ?? null)) {
+            self::savePrint($l['print']);
+        }
+        self::saveSheet($l);
+        self::setDefaultSheetId((int) $t->id);
     }
 
     private static function cm(string $slug, float $default, float $min, float $max): float

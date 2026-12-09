@@ -290,14 +290,34 @@ function drawTextField(ctx, field, text) {
   if (!text) return;
 
   const maxWidth = field.width;
-  let size = field.fontSize;
   const weight = field.bold === false ? 400 : 700;
-  ctx.font = `${weight} ${size}px ${field.fontFamily}, Arial, sans-serif`;
-  const measured = ctx.measureText(text).width;
-  if (measured > maxWidth && measured > 0) {
-    size *= maxWidth / measured;
-    ctx.font = `${weight} ${size}px ${field.fontFamily}, Arial, sans-serif`;
+  const fontAt = (px) => `${weight} ${px}px ${field.fontFamily}, Arial, sans-serif`;
+  const LINE_HEIGHT = 1.25;
+
+  // Break the text into lines that fit the box's WIDTH (at spaces; a single long word is left whole), then keep the biggest size, up to
+  // the field's own, at which those lines also fit the box's HEIGHT (one line is only held to the width, as before). A text with no spaces still shrinks to fit the width, as before.
+  const wrap = (px) => {
+    ctx.font = fontAt(px);
+    const words = String(text).split(/\s+/).filter(Boolean);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (cur && ctx.measureText(next).width > maxWidth) { lines.push(cur); cur = w; } else { cur = next; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+  const fits = (px, lines) => (lines.length === 1 || lines.length * px * LINE_HEIGHT <= field.height + 0.5) && lines.every((l) => ctx.measureText(l).width <= maxWidth + 0.5);
+
+  let size = field.fontSize;
+  let lines = wrap(size);
+  for (let i = 0; i < 60 && !fits(size, lines) && size > 4; i++) {
+    size *= 0.94;
+    lines = wrap(size);
   }
+  if (!lines.length) return;
+  ctx.font = fontAt(size);
 
   ctx.fillStyle = field.color;
   ctx.textBaseline = 'middle';
@@ -314,7 +334,10 @@ function drawTextField(ctx, field, text) {
     ctx.textAlign = 'left';
   }
 
-  ctx.fillText(text, x, field.top + field.height / 2);
+  // The block of lines is centred vertically in the box.
+  const lineH = size * LINE_HEIGHT;
+  const top = field.top + field.height / 2 - (lines.length * lineH) / 2;
+  lines.forEach((l, i) => ctx.fillText(l, x, top + lineH * i + lineH / 2));
 }
 
 /** Contain-fit an image inside the field box, centred. */

@@ -210,6 +210,15 @@
                 <span>{{ t.actions?.quick_add || 'Quick add' }}</span>
               </Link>
               <Link
+                :href="printCardsHref"
+                data-testid="print-cards-open"
+                class="inline-flex items-center cursor-pointer justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-md text-xs sm:text-sm font-medium border bg-background shadow-xs hover:bg-primary hover:text-primary-foreground h-8 sm:h-9 px-2 sm:px-3 md:px-4 py-2 flex-shrink-0"
+                title="Choose members and print their cards on sheets"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Print cards</span>
+              </Link>
+              <Link
                 v-if="canWrite"
                 :href="route('admin.user.membership.create')"
                 data-slot="button"
@@ -478,6 +487,9 @@ onUnmounted(() => {
 const handleDelete = (memberSlug) => {
   memberStore.confirmDelete(memberSlug);
 };
+
+// The picker opens with the filters the list is showing now.
+const printCardsHref = computed(() => route('admin.user.membership.print-cards') + (typeof window !== 'undefined' ? window.location.search.replace(/([?&])page=\d+&?/, '$1').replace(/[?&]$/, '') : ''));
 
 const handleFilterChange = (newFilters) => {
   filters.value = newFilters;

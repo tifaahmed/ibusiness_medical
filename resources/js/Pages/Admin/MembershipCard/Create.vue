@@ -75,14 +75,21 @@
           </div>
           <div>
             <label class="block text-xs font-medium mb-1">Quantity *</label>
+            <select v-model="quantityChoice" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" :disabled="busy" data-testid="quantity-select">
+              <option v-for="n in quantitySteps" :key="n" :value="String(n)">{{ n }} cards · {{ n / perSheet }} page{{ n / perSheet === 1 ? '' : 's' }}</option>
+              <option value="custom">Custom number…</option>
+            </select>
             <input
+              v-if="quantityChoice === 'custom'"
               v-model.number="form.quantity"
               type="number"
               min="1"
               max="1000"
-              class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              class="mt-1.5 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               :disabled="busy"
+              data-testid="quantity-custom"
             />
+            <p class="mt-1 text-[11px] text-muted-foreground">Full pages: {{ perSheet }}, {{ perSheet * 2 }}, {{ perSheet * 3 }}… (+{{ perSheet }} each). Choose “Custom” for any other number.</p>
           </div>
           <div>
             <label class="block text-xs font-medium mb-1">Cards per page</label>
@@ -185,7 +192,7 @@
             <span class="font-mono font-semibold">{{ firstCode }}</span>
             →
             <span class="font-mono font-semibold">{{ lastCode }}</span>
-            ({{ form.quantity }} cards · {{ pageCount }} PDF page{{ pageCount === 1 ? '' : 's' }} + {{ form.quantity }} single-card PDFs zipped)
+            ({{ form.quantity }} cards · {{ pageCount }} page{{ pageCount === 1 ? '' : 's' }})
           </div>
           <!-- What actually lands in the database, spelled out next to the
                decorated form so the two are never confused. -->
@@ -226,7 +233,7 @@
             @click="submit"
             :disabled="!canPreview || busy"
           >
-            <span v-if="!busy">Create batch &amp; generate PDF</span>
+            <span v-if="!busy">Create batch</span>
             <span v-else>{{ progressLabel }}</span>
           </button>
         </div>
@@ -435,7 +442,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onBeforeUnmount, onMounted } from 'vue';
 import Select from '@/Components/ui/Select.vue';
 import { Link, router } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -443,7 +450,7 @@ import { AppLayout } from '@/Pages/Admin/Layout/Layout.js';
 import CardPreview from './_components/CardPreview.vue';
 import CardCodes from './_components/CardCodes.vue';
 import Modal from '@/Components/Modal.vue';
-import { buildBatchAndZip, sheetLayout } from './_components/PdfBuilder.js';
+import { sheetLayout } from './_components/PdfBuilder.js';
 import { cardPrintedNumber, overridePanelDefaults, templateContactText, cardQrValue, cardBarcodeValue, CARD_W, CARD_H } from './_components/cardRenderer.js';
 
 const props = defineProps({
@@ -458,22 +465,34 @@ const props = defineProps({
 });
 
 // How many cards go on one A4 page of this batch's PDF (8 or 10). Starts from the saved print-sheet layout.
-const perSheet = ref(props.cardPrint?.sheet?.per_page === 8 ? 8 : 10);
+const perSheet = ref(8); // owner 2026-12-09: 8 per page by default (10 is one click away)
 const printForBatch = computed(() => ({ ...props.cardPrint, sheet: { ...(props.cardPrint?.sheet || {}), per_page: perSheet.value } }));
 
 const form = ref({
   batch_name: '',
   display_prefix: '',
-  display_groups: '',
+  display_groups: '3-3',
   prefix: '',
-  quantity: 10,
+  quantity: perSheet.value,
   start_number: props.suggested_start,
   partner_id: props.partnerLocked ? props.lockedPartnerId : null,
   skip_taken: false,
 });
+// Quantity: whole pages by default (10 per page → 10, 20, 30…; 8 per page → 8, 16, 24…), or any custom number.
+const quantitySteps = computed(() => Array.from({ length: Math.min(50, Math.floor(1000 / perSheet.value)) }, (_, i) => (i + 1) * perSheet.value));
+const quantityChoice = ref(String(form.value.quantity));
+watch(quantityChoice, (v) => { if (v !== 'custom') form.value.quantity = Number(v); });
+// Changing cards per page keeps the number of pages (8 pages of 10 → 8 pages of 8); a custom number is left alone.
+watch(perSheet, (now, before) => {
+  if (quantityChoice.value === 'custom') return;
+  const pages = Math.max(1, Math.round(Number(form.value.quantity) / before));
+  quantityChoice.value = String(pages * now);
+  form.value.quantity = pages * now;
+});
+
 
 // Random batch: no start number; the numbers are drawn on the server and shown before anything is reserved.
-const isRandom = ref(false);
+const isRandom = ref(true);
 const randomNumbers = ref([]);
 // What the server says about the sequential run: held numbers inside it, and the run with those stepped over.
 const plan = ref({ numbers: [], taken: [], taken_count: 0, skipped: [] });
@@ -623,22 +642,22 @@ const previewItems = computed(() => {
 watch(() => [form.value.prefix, form.value.start_number, form.value.quantity, form.value.skip_taken, isRandom.value], () => {
   randomNumbers.value = [];
   scheduleCheck();
+  scheduleAutoDraw();
 });
 scheduleCheck();
 
+// Random numbers are the default, so they are drawn by themselves (and again after any change); the button still draws different ones.
+let drawTimer = null;
+function scheduleAutoDraw() {
+  clearTimeout(drawTimer);
+  if (!isRandom.value || !quantityOk.value) return;
+  drawTimer = setTimeout(() => { if (isRandom.value && !randomNumbers.value.length && !busy.value && !checking.value) drawRandom(); }, 500);
+}
+onBeforeUnmount(() => clearTimeout(drawTimer));
+onMounted(scheduleAutoDraw);
+
 function togglePreview() {
   previewOpen.value = !previewOpen.value;
-}
-
-function triggerDownload(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // --- Layout overrides (size/position of QR, policy text, partner logo) ---
@@ -728,6 +747,7 @@ async function submit() {
       display_prefix: form.value.display_prefix || null,
       display_groups: form.value.display_groups || null,
       quantity: form.value.quantity,
+      per_page: perSheet.value,
       start_number: isRandom.value ? null : form.value.start_number,
       random: isRandom.value ? 1 : 0,
       numbers: isRandom.value ? randomNumbers.value : null,
@@ -744,36 +764,8 @@ async function submit() {
         : null,
     });
 
-    // The prefix and the dashes are printed, never stored — the bars keep the
-    // stored number so a scan still finds the membership.
-    const printedMemberships = data.memberships.map((m) => ({
-      ...m,
-      membership_number: printedNumber(m.membership_number),
-      stored_number: m.membership_number,
-    }));
-
-    progressLabel.value = 'Rendering (0%)…';
-    const { batchPdf, zip } = await buildBatchAndZip(
-      printedMemberships,
-      selectedPartner.value,
-      activeTemplate.value,
-      (p) => {
-        progressLabel.value = `Rendering (${Math.round(p * 100)}%)…`;
-      },
-      overridesForIndex,
-      contactForRender.value,
-      printForBatch.value,
-    );
-
-    triggerDownload(zip, `batch-${data.card.id}.zip`);
-
-    progressLabel.value = 'Uploading PDF…';
-    const fd = new FormData();
-    fd.append('pdf', new File([batchPdf], `batch-${data.card.id}.pdf`, { type: 'application/pdf' }));
-    await axios.post(data.upload_url, fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-
+    // Create only (owner 2026-12-09): nothing is rendered or downloaded here. The batch page builds, previews and downloads
+    // its PDFs on demand, so nothing is lost by not making them now.
     router.visit(data.show_url);
   } catch (e) {
     if (e?.response?.status === 422) {

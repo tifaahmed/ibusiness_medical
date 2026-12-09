@@ -27,7 +27,20 @@ class AdminCardGeneratorController extends BaseController
             ])
             ->values();
 
+        // The design this card was saved with (a card changed in the generator keeps its own layout and typed values), so opening the
+        // generator for the same card shows it again instead of starting from the template.
+        $saved = null;
+        $number = trim((string) ($request->input('policy') ?: $request->input('slug')));
+        if ($number !== '') {
+            $membership = \App\Models\Membership::withTrashed()->where('membership_number', $number)->orWhere('slug', $number)->first();
+            $cl = $membership ? \App\Models\CardLayout::where('membership_id', $membership->id)->where('mode', 'full')->first() : null;
+            if ($cl && is_array($cl->layout) && $cl->layout) {
+                $saved = ['partner_id' => $cl->partner_id, 'card_template_id' => $cl->card_template_id, 'layout' => $cl->layout, 'field_values' => is_array($cl->field_values) ? $cl->field_values : []];
+            }
+        }
+
         return Inertia::render('Admin/CardGenerator/Index', [
+            'saved' => $saved,
             'partners' => $partners,
             // Selecting a partner switches the page to the `with_partner`
             // design and clearing it switches to `no_partner`, so the artwork

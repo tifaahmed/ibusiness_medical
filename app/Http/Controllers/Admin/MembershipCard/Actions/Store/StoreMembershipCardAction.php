@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin\MembershipCard\Actions\Store;
 
 use App\Models\MembershipCard;
+use App\Support\BatchNumbers;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class StoreMembershipCardAction
 {
@@ -24,8 +26,33 @@ class StoreMembershipCardAction
             $skipped = [];
             $numberList = null;
             if ($random) {
-                // The numbers the admin saw in the preview (already checked free by the request).
-                $stored = array_values(array_unique(array_map('strval', $validated['numbers'])));
+                // The numbers the admin saw in the preview. Every batch row is locked first so two batches made at the same moment
+                // cannot draw the same number; any number that is held / reserved / repeated NOW is swapped for a fresh free one,
+                // so a random batch always ends up with `quantity` numbers that nobody else holds.
+                $batches = MembershipCard::query()->lockForUpdate()->get(['id', 'batch_name', 'prefix', 'start_number', 'quantity', 'membership_ids', 'skipped_numbers', 'number_list']);
+                $wanted = array_values(array_unique(array_map('strval', $validated['numbers'])));
+                $taken = array_flip(BatchNumbers::heldAmong($wanted, $batches));
+                $stored = array_values(array_filter($wanted, fn ($n) => ! isset($taken[$n])));
+                $swapped = count($wanted) - count($stored);
+                $guard = 0;
+                while (count($stored) < $quantity && $guard++ < 20) {
+                    $have = array_flip($stored);
+                    foreach (BatchNumbers::randomNumbers($prefix, ($quantity - count($stored)) + 10, $batches) as $n) {
+                        if (count($stored) >= $quantity) {
+                            break;
+                        }
+                        if (! isset($have[$n])) {
+                            $stored[] = $n;
+                            $have[$n] = true;
+                        }
+                    }
+                }
+                if (count($stored) < $quantity) {
+                    throw new \RuntimeException('Could not find enough free random numbers.');
+                }
+                if ($swapped > 0) {
+                    Log::warning('Random batch numbers were taken meanwhile and were replaced', ['replaced' => $swapped, 'prefix' => $prefix, 'quantity' => $quantity]);
+                }
                 $digits = array_map(fn ($n) => (int) substr($n, strlen($prefix)), $stored);
                 sort($digits);
                 $numberList = $digits;
@@ -61,6 +88,7 @@ class StoreMembershipCardAction
                 'display_prefix' => $displayPrefix !== '' ? $displayPrefix : null,
                 'display_groups' => $displayGroups !== '' ? $displayGroups : null,
                 'layout_overrides' => $validated['layout_overrides'] ?? null,
+                'per_page' => in_array((int) ($validated['per_page'] ?? 0), [8, 10], true) ? (int) $validated['per_page'] : null,
                 'quantity' => $quantity,
                 'start_number' => $start,
                 'membership_ids' => [],

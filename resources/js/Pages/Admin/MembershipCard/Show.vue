@@ -39,42 +39,60 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
             Preview PDF (whole batch, as saved)
           </button>
-          <button
-            type="button"
-            :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="renderBatchPreview('fronts')"
-            data-testid="download-fronts"
-            class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
+          <Link
+            :href="route('admin.membership-card-patches.print-pages', { card: card.id, mode: 'mirror' })"
+            data-testid="print-pages"
+            class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-fuchsia-600 text-white hover:bg-fuchsia-700"
           >
-            {{ buildingBack === 'fronts' ? `Preparing… ${backProgress}%` : `Preview PDF of the ${selectedMemberships.length} selected card(s)` }}
-          </button>
-          <button
-            type="button"
-            :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="renderBatchPreview('both')"
-            class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
-            {{ buildingBack === 'both' ? `Preparing… ${backProgress}%` : 'Preview front & flipped back PDF' }}
-          </button>
-          <button
-            type="button"
-            :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="renderBatchPreview('flipped')"
-            class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50 cursor-pointer"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/></svg>
-            {{ buildingBack === 'flipped' ? `Preparing… ${backProgress}%` : 'Preview flipped backs PDF' }}
-          </button>
-          <button
-            type="button"
-            :disabled="!!buildingBack || !selectedMemberships.length"
-            @click="renderBatchPreview('mirror')"
-            class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-fuchsia-600 text-white hover:bg-fuchsia-700 disabled:opacity-50 cursor-pointer"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7 3 17h5z"/><path d="m16 7 5 10h-5z"/></svg>
-            {{ buildingBack === 'mirror' ? `Preparing… ${backProgress}%` : 'Preview mirror PDF' }}
-          </button>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Print
+          </Link>
+          <div class="relative inline-block" data-testid="excel-menu">
+            <button
+              type="button"
+              data-testid="download-excel"
+              @click="excelOpen = !excelOpen"
+              class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-teal-600 text-white hover:bg-teal-700"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              Export
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div v-if="excelOpen" class="absolute z-50 mt-1 w-96 max-w-[90vw] rounded-md border border-border bg-popover text-popover-foreground shadow-2xl p-3 space-y-3 end-0">
+              <div>
+                <div class="text-[11px] font-semibold uppercase text-muted-foreground mb-1.5">Include</div>
+                <div class="grid grid-cols-2 gap-1">
+                  <button type="button" @click="excelFamily = false" :class="excelFamily ? 'border-border bg-background text-foreground' : 'border-primary bg-primary text-primary-foreground'" class="text-xs px-2 py-1.5 rounded border font-medium">Members</button>
+                  <button type="button" @click="excelFamily = true" :class="excelFamily ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground'" class="text-xs px-2 py-1.5 rounded border font-medium">+ Family</button>
+                </div>
+              </div>
+              <div>
+                <div class="text-[11px] font-semibold uppercase text-muted-foreground mb-1.5">Split into files of</div>
+                <div class="grid grid-cols-5 gap-1 mb-1.5">
+                  <button v-for="opt in [0, 100, 200, 300, 500]" :key="opt" type="button" @click="excelChunk = opt" :class="excelChunk === opt ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground'" class="text-[11px] px-1 py-1.5 rounded border font-medium">{{ opt === 0 ? 'None' : opt }}</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-muted-foreground whitespace-nowrap">Custom:</span>
+                  <input type="number" min="1" step="1" v-model.number="excelChunk" placeholder="rows / file" class="flex-1 h-7 px-2 text-xs rounded border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                </div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-semibold uppercase text-muted-foreground">Columns</span>
+                  <button type="button" @click="excelColumns = excelAllSelected ? [] : excelColumnOptions.map(c => c.key)" class="text-[10px] text-muted-foreground hover:text-foreground underline">{{ excelAllSelected ? 'Deselect all' : 'Select all' }}</button>
+                </div>
+                <div class="max-h-56 overflow-y-auto grid grid-cols-2 gap-x-2 gap-y-0.5">
+                  <label v-for="col in excelColumnOptions" :key="col.key" class="flex items-center gap-1.5 py-0.5 cursor-pointer">
+                    <input type="checkbox" :value="col.key" v-model="excelColumns" class="h-3 w-3 rounded border-border accent-primary" />
+                    <span class="text-[11px] text-foreground truncate">{{ col.label }}</span>
+                  </label>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-border">
+                <a :href="excelUrl" @click="excelOpen = false" class="block w-full text-center bg-primary text-primary-foreground rounded-md px-3 py-2 text-xs font-semibold hover:bg-primary/90 btn-golden">{{ excelChunk > 0 ? 'Download ZIP' : 'Download Excel' }}</a>
+              </div>
+            </div>
+          </div>
           <Link
             :href="route('admin.membership-card-patches.sheet', card.id)"
             class="inline-flex items-center gap-1.5 rounded-md h-9 px-3 text-sm bg-emerald-600 text-white hover:bg-emerald-700"
@@ -213,6 +231,16 @@
                     >
                       Edit
                     </span>
+                    <button
+                      v-if="m.is_unissued && !m.completed_at && canManageTemplate"
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded-md bg-red-600 text-white border border-red-700 hover:bg-red-700 px-2.5 py-1 text-xs font-medium shadow-sm transition-colors cursor-pointer"
+                      :data-testid="'delete-' + m.membership_number"
+                      @click="deleteNumber(m)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                      Delete
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -545,6 +573,28 @@ import CardCodes from './_components/CardCodes.vue';
 import { cardPrintedNumber, renderCardCanvas } from './_components/cardRenderer.js';
 import { buildBackPdf, sheetLayout } from './_components/PdfBuilder.js';
 
+const excelOpen = ref(false);
+const excelFamily = ref(false);
+const excelChunk = ref(0);
+const excelColumnOptions = [
+  { key: 'index', label: '#' }, { key: 'name', label: 'Name' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Phone' },
+  { key: 'membership_number', label: 'Membership No.' }, { key: 'national_id', label: 'National ID' }, { key: 'status', label: 'Status' },
+  { key: 'visibility', label: 'Visibility' }, { key: 'job_title', label: 'Job Title' }, { key: 'company', label: 'Company' },
+  { key: 'partner', label: 'Partner' }, { key: 'sales', label: 'Sales' }, { key: 'governorate', label: 'Governorate' }, { key: 'city', label: 'City' },
+  { key: 'registration_date', label: 'Reg. Date' }, { key: 'created_at', label: 'Created At' }, { key: 'updated_at', label: 'Updated At' },
+  { key: 'family_members', label: 'Family Members' }, { key: 'last_active_history', label: 'Last Activation' }, { key: 'creator', label: 'Created By' },
+];
+const excelColumns = ref(excelColumnOptions.map(c => c.key));
+const excelAllSelected = computed(() => excelColumns.value.length === excelColumnOptions.length);
+const excelUrl = computed(() => {
+  const q = new URLSearchParams();
+  if (excelFamily.value) q.set('include_family', 1);
+  if (excelChunk.value > 0) q.set('chunk_size', excelChunk.value);
+  if (excelColumns.value.length < excelColumnOptions.length) q.set('columns', excelColumns.value.join(','));
+  const qs = q.toString();
+  return route('admin.membership-card-patches.excel', props.card.id) + (qs ? `?${qs}` : '');
+});
+
 const props = defineProps({
   card: { type: Object, required: true },
   partner: { type: Object, default: null },
@@ -586,6 +636,11 @@ function switchTemplate(id) {
       onFinish: () => { switchingTemplate.value = false; },
     },
   );
+}
+
+function deleteNumber(m) {
+  if (!confirm(`Delete card ${m.membership_number} from this batch? Nobody holds it yet; only the number leaves the batch.`)) return;
+  router.delete(route('admin.membership-card-patches.numbers.destroy', props.card.id), { data: { number: m.membership_number }, preserveScroll: true });
 }
 
 function confirmDelete() {
@@ -678,7 +733,8 @@ onMounted(() => {
   // Arriving from the batch list: show the PDF in the preview popup first; nothing downloads by itself.
   const params = new URLSearchParams(window.location.search);
   const wanted = params.get('download');
-  if (['both', 'fronts', 'flipped', 'mirror'].includes(wanted)) renderBatchPreview(wanted);
+  // Old links (?download=mirror, from the batch list) now open the print pages instead of building a PDF here.
+  if (['both', 'fronts', 'flipped', 'mirror'].includes(wanted)) router.visit(route('admin.membership-card-patches.print-pages', { card: props.card.id, mode: wanted }), { replace: true });
   if (params.get('preview') === 'stored') openStoredPreview();
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));

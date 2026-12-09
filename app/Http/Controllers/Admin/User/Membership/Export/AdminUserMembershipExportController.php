@@ -234,6 +234,20 @@ class AdminUserMembershipExportController extends BaseController
             ->latest()
             ->get();
 
+        return $this->respond($users, $filters, $includeFamily, $selectedColumns, $chunkSize);
+    }
+
+    /**
+     * Everything after the rows are chosen: the labels, then one XLSX (or a ZIP of parts when `$chunkSize` is set).
+     * Shared with the card batch export, which brings its own rows.
+     */
+    public function respond(Collection $users, array $filters, bool $includeFamily, array $selectedColumns, int $chunkSize): StreamedResponse
+    {
+        $partnerId = $filters['partner_id'];
+        $creatorFilterId = $filters['creator_id'];
+        $saleIdFilter = $filters['sale_id'];
+        $companyIdFilter = $filters['company_id'];
+
         $partnerName = $partnerId !== null
             ? (Partner::find($partnerId)?->title ?? "#{$partnerId}")
             : __('admin.member_export.partner_all');

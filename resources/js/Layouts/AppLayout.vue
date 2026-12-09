@@ -396,6 +396,23 @@ const getUserInitials = (name) => {
                 </SidebarLink>
 
                 <SidebarLink
+                    v-if="canAny('view membership card patches', 'create membership card patches', 'view own membership card patches', 'create own membership card patches', 'view partner membership card patches', 'create partner membership card patches')"
+                    :href="route('admin.card-sheets.index')"
+                    :active="route().current('admin.card-sheets.*')"
+                    :is-collapsed="sidebarCollapsed"
+                    icon-animation="animate-icon-breathe"
+                    @click="closeSidebar"
+                >
+                    <template #icon>
+                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <rect x="5" y="3" width="14" height="18" rx="2" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+                            <path d="M9 7h6M9 11h6M9 15h6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+                        </svg>
+                    </template>
+                    <template #label>{{ t.sidebar?.card_sheets || 'Sheets' }}</template>
+                </SidebarLink>
+
+                <SidebarLink
                     v-if="can('manage card templates')"
                     :href="route('admin.patch-designs.index')"
                     :active="route().current('admin.patch-designs.*')"

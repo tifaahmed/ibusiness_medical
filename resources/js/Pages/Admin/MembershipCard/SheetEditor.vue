@@ -4,18 +4,21 @@
       <!-- Header -->
       <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 class="text-lg sm:text-xl font-semibold">{{ t.title || 'Print sheet editor' }}</h1>
+          <h1 class="text-lg sm:text-xl font-semibold">{{ sheetDesign ? 'Sheet design' : (t.title || 'Print sheet editor') }}</h1>
+          <label v-if="sheetDesign" class="mt-1 flex items-center gap-2 text-xs"><span class="text-muted-foreground">Name</span>
+            <input v-model="designName" type="text" maxlength="120" class="h-10 w-64 max-w-full rounded-md border border-border bg-background px-2 text-sm" data-testid="design-name" /></label>
           <p class="text-xs text-muted-foreground mt-1">
-            {{ card.batch_name || `Batch #${card.id}` }} · {{ t.hint || 'Drag a card, a cut line or the pin mark with the mouse, or type centimetres. One Save keeps everything.' }}
+            <template v-if="!sheetDesign">{{ card.batch_name || `Batch #${card.id}` }} · </template>{{ t.hint || 'Drag a card, a cut line or the pin mark with the mouse, or type centimetres. One Save keeps everything.' }}
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <Link :href="route('admin.membership-card-patches.show', card.id)" class="inline-flex h-10 items-center rounded-md border border-border px-3 text-sm hover:bg-muted" data-testid="sheet-back">← {{ t.back || 'Back to the batch' }}</Link>
+          <Link v-if="sheetDesign" :href="route('admin.card-sheets.index')" class="inline-flex h-10 items-center gap-1 rounded-md border border-slate-500 bg-slate-600 px-4 text-sm font-medium text-white hover:bg-slate-700" data-testid="sheet-back">← Back</Link>
+          <Link v-else :href="route('admin.membership-card-patches.show', card.id)" class="inline-flex h-10 items-center gap-1 rounded-md border border-slate-500 bg-slate-600 px-4 text-sm font-medium text-white hover:bg-slate-700" data-testid="sheet-back">← {{ t.back || 'Back to the batch' }}</Link>
           <button type="button" class="h-10 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" data-testid="sheet-reset" @click="resetAll">{{ t.reset || 'Back to the standard layout' }}</button>
-          <button type="button" :disabled="exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer" data-testid="sheet-export" :title="'Builds the PDF from what is on the screen (saved or not), keeps a copy on the server and shows where it is'" @click="exportTest('both')">
+          <button v-if="!sheetDesign" type="button" :disabled="exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer" data-testid="sheet-export" :title="'Builds the PDF from what is on the screen (saved or not), keeps a copy on the server and shows where it is'" @click="exportTest('both')">
             {{ exporting === 'both' ? `Exporting… ${exportProgress}%` : 'Export test PDF' }}
           </button>
-          <button type="button" :disabled="!!exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-60 cursor-pointer" data-testid="sheet-export-mirror" :title="'Same test PDF, but each card (and back) is turned left-to-right inside its own spot. The page itself is not mirrored.'" @click="exportTest('mirrorcards')">
+          <button v-if="!sheetDesign" type="button" :disabled="!!exporting" class="h-10 min-w-[8rem] rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-60 cursor-pointer" data-testid="sheet-export-mirror" :title="'Same test PDF, but each card (and back) is turned left-to-right inside its own spot. The page itself is not mirrored.'" @click="exportTest('mirrorcards')">
             {{ exporting === 'mirrorcards' ? `Exporting… ${exportProgress}%` : 'Export mirrored-cards PDF' }}
           </button>
           <button type="button" :disabled="saving || !dirty || !canSave" :title="canSave ? '' : (t.no_permission || 'You can view the layout but not save it')" class="h-10 min-w-[8rem] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50 cursor-pointer" data-testid="sheet-save" @click="save">
@@ -25,7 +28,7 @@
       </div>
 
       <!-- Named templates: keep several sheet designs, load one into the editor, then Save makes it the one every PDF uses. -->
-      <div class="rounded-xl border border-border bg-card p-3 sm:p-4 space-y-3" data-testid="sheet-templates">
+      <div v-if="!sheetDesign" class="rounded-xl border border-border bg-card p-3 sm:p-4 space-y-3" data-testid="sheet-templates">
         <h2 class="text-sm font-semibold">{{ t.templates || 'Sheet templates' }}</h2>
         <div class="flex flex-wrap items-end gap-2">
           <label class="text-xs space-y-1 min-w-[12rem] flex-1"><span class="block text-muted-foreground">{{ t.template_pick || 'Saved templates' }}</span>
@@ -99,11 +102,11 @@
               <template v-if="cfg.guides">
                 <div v-for="(y, i) in shapes.hLines" :key="'h' + i" class="absolute left-0 right-0 cursor-row-resize touch-none" :style="{ top: y * scale - 6 + 'px', height: '12px' }" :data-testid="'line-h-' + i"
                      @pointerdown.stop="startLine('h', i, $event)" @pointermove="onLine" @pointerup="endLine" @pointercancel="endLine">
-                  <div class="absolute left-0 right-0 top-1/2 pointer-events-none" style="border-top: 1px solid #b0b0b0"></div>
+                  <div class="absolute left-0 right-0 top-1/2 pointer-events-none" :style="lineCss('top')"></div>
                 </div>
                 <div v-for="(x, i) in shapes.vLines" :key="'v' + i" class="absolute top-0 bottom-0 cursor-col-resize touch-none" :style="{ left: x * scale - 6 + 'px', width: '12px' }" :data-testid="'line-v-' + i"
                      @pointerdown.stop="startLine('v', i, $event)" @pointermove="onLine" @pointerup="endLine" @pointercancel="endLine">
-                  <div class="absolute top-0 bottom-0 left-1/2 pointer-events-none" style="border-left: 1px solid #b0b0b0"></div>
+                  <div class="absolute top-0 bottom-0 left-1/2 pointer-events-none" :style="lineCss('left')"></div>
                 </div>
               </template>
               <!-- pin mark: drag it too -->
@@ -152,7 +155,7 @@
             <h2 class="text-sm font-semibold">{{ t.sheet || 'Sheet' }}</h2>
             <div class="grid grid-cols-2 gap-3">
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.per_page || 'Cards per sheet' }}</span>
-                <select v-model.number="cfg.per_page" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base" data-testid="g-per-page"><option :value="10">10</option><option :value="8">8</option></select></label>
+                <select v-model.number="cfg.per_page" :disabled="!!sheetDesign?.locked" :title="sheetDesign?.locked ? 'This sheet is made for this count — it cannot be changed here' : ''" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base" data-testid="g-per-page"><option :value="10">10</option><option :value="8">8</option></select></label>
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.top_reserve || 'Top strip (pin) cm' }}</span>
                 <input v-model.number="cfg.top_reserve" type="number" step="0.05" min="0.2" max="6" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-top" /></label>
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.side_margin || 'Side margin cm' }}</span>
@@ -162,7 +165,29 @@
               <label class="text-xs space-y-1"><span class="block text-muted-foreground">{{ t.pin_y || 'Pin mark Y cm' }}</span>
                 <input v-model.number="cfg.pin_y" type="number" step="0.05" min="0.1" max="5" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-pin" /></label>
             </div>
+            <div class="grid grid-cols-2 gap-3" data-testid="sheet-spacing">
+              <label class="text-xs space-y-1"><span class="block text-muted-foreground">Space between rows (cm, − less / + more)</span>
+                <input v-model.number="cfg.gap_y" type="number" step="0.05" min="-3" max="3" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-gap-y" /></label>
+              <label class="text-xs space-y-1"><span class="block text-muted-foreground">Space between columns (cm, − less / + more)</span>
+                <input v-model.number="cfg.gap_x" type="number" step="0.05" min="-5" max="5" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-gap-x" /></label>
+            </div>
+            <div class="flex flex-wrap gap-2" data-testid="sheet-stick">
+              <button type="button" class="h-9 rounded-md border border-border px-3 text-xs hover:bg-muted cursor-pointer" data-testid="stick-rows" @click="stickRows">Stick the rows together</button>
+              <button type="button" class="h-9 rounded-md border border-border px-3 text-xs hover:bg-muted cursor-pointer" data-testid="stick-cols" @click="stickCols">Stick the columns together</button>
+            </div>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="cfg.guides" type="checkbox" class="h-5 w-5" /> {{ t.guides || 'Cut lines' }}</label>
+            <div v-if="cfg.guides" class="space-y-3" data-testid="sheet-line-style">
+              <div class="grid grid-cols-2 gap-1">
+                <button type="button" :class="cfg.line_mode === 'long' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground'" class="text-xs px-2 py-1.5 rounded border font-medium cursor-pointer" data-testid="lines-long" @click="cfg.line_mode = 'long'">Lengthwise only</button>
+                <button type="button" :class="cfg.line_mode === 'both' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground'" class="text-xs px-2 py-1.5 rounded border font-medium cursor-pointer" data-testid="lines-both" @click="cfg.line_mode = 'both'">Also between the cards</button>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <label class="text-xs space-y-1"><span class="block text-muted-foreground">Line thickness (mm)</span>
+                  <input v-model.number="cfg.line_mm" type="number" step="0.05" min="0.05" max="2" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-line-mm" /></label>
+                <label class="text-xs space-y-1"><span class="block text-muted-foreground">Line darkness (% — 100 = black)</span>
+                  <input v-model.number="cfg.line_dark" type="number" step="5" min="5" max="100" class="h-11 w-full rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="g-line-dark" /></label>
+              </div>
+            </div>
             <div class="flex flex-wrap items-center gap-2" data-testid="sheet-arrange">
               <button type="button" class="h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground cursor-pointer" data-testid="align-cards" :title="'Puts every card back exactly in its place in the grid (straight rows and columns, standard size). Only the selected cards when several are selected.'" @click="alignCards">{{ group.length > 1 ? `Align ${group.length} selected cards` : 'Align all cards' }}</button>
               <button type="button" class="h-11 rounded-md border border-border px-3 text-sm hover:bg-muted cursor-pointer" data-testid="select-all" @click="selectAll">Select all</button>
@@ -285,6 +310,8 @@ const props = defineProps({
   canSave: { type: Boolean, default: false },
   cutFrame: { type: Object, default: () => ({ on: false, width: 9.5, height: 6.5 }) }, // remembered on the server
   sheetTemplates: { type: Array, default: () => [] },
+  /** Set when a named sheet design (Sheets page) is being edited instead of a batch's layout: { id, name }. */
+  sheetDesign: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -302,16 +329,18 @@ const padArr = (arr, n) => Array.from({ length: n }, (_, i) => Number(arr?.[i]) 
 const fromSaved = (sheet) => {
   const n = normalizeSheet(sheet);
   const cards = Array.from({ length: SLOTS }, (_, i) => ({ dx: 0, dy: 0, w: null, h: null, ...(n.cards[i] || {}) }));
-  return { top_reserve: n.top_reserve, side_margin: n.side_margin, pin_y: n.pin_y, pin_dx: n.pin_dx, guides: n.guides, per_page: n.per_page, h_lines: padArr(n.h_lines, 12), v_lines: padArr(n.v_lines, 4), cards };
+  return { top_reserve: n.top_reserve, side_margin: n.side_margin, pin_y: n.pin_y, pin_dx: n.pin_dx, gap_x: n.gap_x, gap_y: n.gap_y, line_mode: n.line_mode, line_mm: n.line_mm, line_dark: n.line_dark, guides: n.guides, per_page: n.per_page, h_lines: padArr(n.h_lines, 12), v_lines: padArr(n.v_lines, 4), cards };
 };
 const printFrom = (p) => { const width = Number(p?.width) || 8.5; const height = Number(p?.height) || 5.5; return { width, height, back_width: width, back_height: height }; }; // the back is always the front's size
 const cfg = reactive(fromSaved(props.cardPrint.sheet));
 const print = reactive(printFrom(props.cardPrint)); // the card sizes — the FIRST thing on the page
 watch(() => [print.width, print.height], ([w, h]) => { print.back_width = w; print.back_height = h; }); // back = front, always
-const snapshot = () => ({ top_reserve: cfg.top_reserve, side_margin: cfg.side_margin, pin_y: cfg.pin_y, pin_dx: cfg.pin_dx, guides: cfg.guides, per_page: cfg.per_page, h_lines: [...cfg.h_lines], v_lines: [...cfg.v_lines], cards: cfg.cards.map((c) => ({ dx: c.dx, dy: c.dy, w: c.w, h: c.h })) });
+const snapshot = () => ({ top_reserve: cfg.top_reserve, side_margin: cfg.side_margin, pin_y: cfg.pin_y, pin_dx: cfg.pin_dx, gap_x: cfg.gap_x, gap_y: cfg.gap_y, line_mode: cfg.line_mode, line_mm: cfg.line_mm, line_dark: cfg.line_dark, guides: cfg.guides, per_page: cfg.per_page, h_lines: [...cfg.h_lines], v_lines: [...cfg.v_lines], cards: cfg.cards.map((c) => ({ dx: c.dx, dy: c.dy, w: c.w, h: c.h })) });
 const payload = () => ({ ...normalizeSheet(snapshot()), print: { ...print } });
 const saved = ref(JSON.stringify({ ...normalizeSheet(snapshot()), print: { ...print } }));
-const dirty = computed(() => JSON.stringify(payload()) !== saved.value);
+const designName = ref(props.sheetDesign?.name || '');
+const savedName = ref(props.sheetDesign?.name || '');
+const dirty = computed(() => JSON.stringify(payload()) !== saved.value || (!!props.sheetDesign && designName.value !== savedName.value));
 
 // The same maths the PDF uses (sheetGeometry.js): what you see here is what prints.
 const printNow = () => ({ ...props.cardPrint, ...print });
@@ -384,6 +413,11 @@ const shapes = computed(() => guideShapes(L.value, side.value === 'back')); // w
 const frontShapes = computed(() => guideShapes(L.value, false)); // the typed fields always speak "front"
 const baseLayout = computed(() => sheetLayout({ ...printNow(), sheet: { ...snapshot(), cards: [], h_lines: [], v_lines: [], pin_dx: 0 } }));
 const baseShapes = computed(() => guideShapes(baseLayout.value, false));
+// How a cut line looks on screen: the same thickness (mm) and darkness (%) the PDF prints with.
+const lineCss = (edge) => ({ [edge === 'top' ? 'borderTop' : 'borderLeft']: `${Math.max(1, (cfg.line_mm / 10) * scale.value)}px solid rgb(${L.value.lineGray}, ${L.value.lineGray}, ${L.value.lineGray})` });
+// "Stick together": no space left between the cards of the rows / of the columns (cut lines keep running between them).
+const stickRows = () => { cfg.gap_y = -round(baseLayout.value.cellH - baseLayout.value.h + cfg.gap_y * 0); };
+const stickCols = () => { cfg.gap_x = -round(PAGE_W - 2 * cfg.side_margin - 2 * L.value.w); };
 const baseRect = (i) => slotRect(baseLayout.value, i, false); // where the grid itself would put a card
 
 // ---- the card sizes against the real artwork's proportions ---------------------------------------------------------
@@ -417,9 +451,9 @@ const printed = computed(() => props.card.memberships.map((m) => ({
 // ---- the stage: pixels per cm follow the width available -------------------------------------------------------
 const stage = ref(null);
 const PX_PER_CM = 96 / 2.54; // a CSS inch is 96 px, so this is real size on a normal screen
-const ZOOMS = [{ k: 'fit', l: 'Fit' }, { k: 1, l: 'Real size' }, { k: 1.5, l: '150%' }, { k: 2, l: '200%' }];
-// Open at real size: the cards then look as big on screen as they print. "Fit" shrinks the whole A4 into the column.
-const zoom = ref(1);
+const ZOOMS = [{ k: 'fit', l: 'Fit' }];
+// Always "Fit": the whole A4 is squeezed into the column.
+const zoom = ref('fit');
 const fitScale = ref(24);
 // px per cm: "fit" squeezes the whole A4 into the column; the others show the sheet at that multiple of real size (scroll to move around)
 const scale = computed(() => (zoom.value === 'fit' ? fitScale.value : zoom.value * PX_PER_CM));
@@ -449,7 +483,7 @@ watch([cutFrame, cutW, cutH], () => {
   clearTimeout(cutTimer);
   cutTimer = setTimeout(() => {
     if (!(Number(cutW.value) >= 0.5) || !(Number(cutH.value) >= 0.5)) return;
-    router.post(route('admin.membership-card-patches.sheet.cut-frame', props.card.id), { on: cutFrame.value, width: Number(cutW.value), height: Number(cutH.value) }, { preserveScroll: true, preserveState: true, only: ['cutFrame'] });
+    router.post(props.sheetDesign ? route('admin.card-sheets.cut-frame') : route('admin.membership-card-patches.sheet.cut-frame', props.card.id), { on: cutFrame.value, width: Number(cutW.value), height: Number(cutH.value) }, { preserveScroll: true, preserveState: true, only: ['cutFrame'] });
   }, 600);
 });
 const cutStyle = (r) => {
@@ -573,10 +607,14 @@ function save() {
   saving.value = true;
   error.value = '';
   const body = payload();
-  router.post(route('admin.membership-card-patches.sheet.save', props.card.id), body, {
+  const snap = JSON.stringify(body);
+  const nameNow = designName.value;
+  if (props.sheetDesign) body.name = nameNow;
+  const send = props.sheetDesign ? (o) => router.put(route('admin.card-sheets.update', props.sheetDesign.id), body, o) : (o) => router.post(route('admin.membership-card-patches.sheet.save', props.card.id), body, o);
+  send({
     preserveScroll: true,
     preserveState: true,
-    onSuccess: () => { saved.value = JSON.stringify(body); useNotification().success('Sheet layout saved'); },
+    onSuccess: () => { saved.value = snap; savedName.value = nameNow; useNotification().success('Sheet layout saved'); },
     onError: (e) => { error.value = Object.values(e)[0] || 'Could not save.'; useNotification().error('Could not save the layout'); },
     onFinish: () => { saving.value = false; },
   });

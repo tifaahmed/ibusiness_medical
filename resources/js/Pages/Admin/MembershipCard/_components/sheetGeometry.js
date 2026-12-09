@@ -72,6 +72,11 @@ export function normalizeSheet(raw) {
     top_reserve: r3(clamp(num(s.top_reserve, SHEET_DEFAULTS.top_reserve), 0.2, 6)),
     side_margin: r3(clamp(num(s.side_margin, SHEET_DEFAULTS.side_margin), 0, 5)),
     pin_y: r3(clamp(num(s.pin_y, SHEET_DEFAULTS.pin_y), 0.1, 5)),
+    gap_x: r3(clamp(num(s.gap_x, 0), -5, 5)), // extra (+) or less (-) space between the columns, cm; moves the cut line's neighbours with it
+    gap_y: r3(clamp(num(s.gap_y, 0), -3, 3)), // extra (+) or less (-) space between the rows, cm
+    line_mode: s.line_mode === 'long' ? 'long' : 'both', // 'long' = only the lengthwise lines; 'both' = also the lines between the rows of cards
+    line_mm: r3(clamp(num(s.line_mm, 0.12), 0.05, 2)), // line thickness, mm
+    line_dark: r3(clamp(num(s.line_dark, 22), 5, 100)), // line darkness, % (100 = black)
     guides: s.guides === undefined ? SHEET_DEFAULTS.guides : Boolean(s.guides),
     per_page: PER_PAGE_CHOICES.includes(Number(s.per_page)) ? Number(s.per_page) : SHEET_DEFAULTS.per_page,
     cards,
@@ -103,7 +108,7 @@ export function sheetLayout(print) {
   const tooWide = cols * w + (cols - 1) * MIN_COLUMN_GAP > PAGE_W - 2 * sheet.side_margin;
   // Columns spread from the left edge to the right edge.
   const span = PAGE_W - 2 * sheet.side_margin - w;
-  const colX = (c) => sheet.side_margin + (c * span) / (cols - 1);
+  const colX = (c) => sheet.side_margin + (c * span) / (cols - 1) + (c - (cols - 1) / 2) * sheet.gap_x;
   return {
     w,
     h,
@@ -118,9 +123,13 @@ export function sheetLayout(print) {
     colX,
     gridTop: sheet.top_reserve,
     gridH: rows * cellH,
+    gapY: sheet.gap_y,
     sheet,
     cards: sheet.cards,
     guides: sheet.guides,
+    lineMode: sheet.line_mode,
+    lineMm: sheet.line_mm,
+    lineGray: Math.round(255 * (1 - sheet.line_dark / 100)),
     pinX: PAGE_W / 2 + sheet.pin_dx,
     pinY: sheet.pin_y,
   };
@@ -137,7 +146,7 @@ export function slotRect(L, pos, mirror = false) {
   const w = o.w ?? L.w;
   const h = o.h ?? L.h;
   const x = L.colX(col) + (o.dx || 0);
-  const y = L.gridTop + row * L.cellH + L.padY + (o.dy || 0);
+  const y = L.gridTop + row * L.cellH + L.padY + (row - (L.rows - 1) / 2) * L.gapY + (o.dy || 0);
   return mirror ? { x: PAGE_W - x - w, y, w, h } : { x, y, w, h };
 }
 
@@ -167,7 +176,7 @@ export function slotXY(L, pos, mirror = false) {
 export function guideShapes(L, mirror = false) {
   const flip = (x) => (mirror ? PAGE_W - x : x);
   const hLines = [];
-  for (let r = 0; r <= L.rows; r++) hLines.push(L.gridTop + r * L.cellH + (L.sheet.h_lines[r] || 0));
+  for (let r = 0; r <= L.rows && L.lineMode !== 'long'; r++) hLines.push(L.gridTop + r * L.cellH + (r - L.rows / 2) * L.gapY + (L.sheet.h_lines[r] || 0));
   const vLines = [];
   for (let c = 0; c < L.cols - 1; c++) vLines.push(flip((L.colX(c) + L.w + L.colX(c + 1)) / 2 + (L.sheet.v_lines[c] || 0)));
   return { pin: { x: flip(L.pinX), y: L.pinY, r: PIN_RADIUS }, hLines, vLines };

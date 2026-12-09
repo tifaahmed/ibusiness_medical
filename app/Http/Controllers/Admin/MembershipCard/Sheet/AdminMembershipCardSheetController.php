@@ -72,6 +72,7 @@ class AdminMembershipCardSheetController extends BaseController
                 CardPrint::savePrint($data['print']);
             }
             $clean = CardPrint::saveSheet($data);
+            CardPrint::setDefaultSheetId(0); // saved by hand from a batch: the batch layout is its own again
         } catch (\Throwable $e) {
             Log::error('Failed to save the card sheet layout', ['card_id' => $card->id, 'error_message' => $e->getMessage(), 'error_trace' => $e->getTraceAsString()]);
 
@@ -149,7 +150,7 @@ class AdminMembershipCardSheetController extends BaseController
             'pin_y' => ['nullable', 'numeric'],
             'guides' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'in:8,10'],
-            'pin_dx' => ['nullable', 'numeric'],
+            'pin_dx' => ['nullable', 'numeric'], 'gap_x' => ['nullable', 'numeric'], 'gap_y' => ['nullable', 'numeric'], 'line_mode' => ['nullable', 'in:long,both'], 'line_mm' => ['nullable', 'numeric'], 'line_dark' => ['nullable', 'numeric'],
             'h_lines' => ['nullable', 'array', 'max:12'],
             'h_lines.*' => ['nullable', 'numeric'],
             'v_lines' => ['nullable', 'array', 'max:4'],

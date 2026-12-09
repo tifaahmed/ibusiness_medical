@@ -572,15 +572,50 @@
         >
           {{ t.membership_number_label || 'Membership number' }}
         </label>
-        <input
-          id="membership_number"
-          autocomplete="off"
-          type="text"
-          v-model="filters.membership_number"
-          @input="handleMembershipNumberInput"
-          :placeholder="t.membership_number_placeholder || 'filter by membership number...'"
-          class="border border-border bg-transparent text-foreground placeholder:text-white rounded-md flex h-7 sm:h-8 md:h-9 w-full min-w-0 max-w-full px-2 sm:px-2.5 md:px-3 py-1 text-xs sm:text-sm md:text-base shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] [color-scheme:dark] font-mono"
-        />
+        <div ref="numberContainer" class="relative">
+          <input
+            id="membership_number"
+            autocomplete="off"
+            type="text"
+            v-model="filters.membership_number"
+            @input="handleMembershipNumberInput"
+            @focus="showNumberSuggestions = true"
+            @keydown.escape="showNumberSuggestions = false"
+            @keydown.down.prevent="moveNumberSuggestion(1)"
+            @keydown.up.prevent="moveNumberSuggestion(-1)"
+            @keydown.enter.prevent="confirmNumberHighlighted"
+            :placeholder="t.membership_number_placeholder || 'filter by membership number...'"
+            class="border border-border bg-transparent text-foreground placeholder:text-white rounded-md flex h-7 sm:h-8 md:h-9 w-full min-w-0 max-w-full px-2 sm:px-2.5 md:px-3 py-1 text-xs sm:text-sm md:text-base shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] [color-scheme:dark] font-mono"
+          />
+
+          <!-- Membership number suggestions dropdown -->
+          <ul
+            v-if="showNumberSuggestions && userMembershipNumbers.length > 0"
+            class="absolute z-50 left-0 right-0 mt-1 bg-[#0a0d14] border border-border rounded-md shadow-xl max-h-60 overflow-y-auto"
+          >
+            <li v-if="numberSuggestions.length === 0" class="px-2.5 py-1.5 text-xs text-muted-foreground italic">
+              {{ t.no_matches || 'No matches' }}
+            </li>
+            <li
+              v-for="(item, index) in numberSuggestions"
+              :key="item.id"
+              @mousedown.prevent="selectNumberSuggestion(item)"
+              :class="[
+                'px-2.5 py-1.5 cursor-pointer text-xs flex items-center gap-2 transition-colors',
+                highlightedNumberIndex === index
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-foreground hover:bg-white/5'
+              ]"
+            >
+              <svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="14" x="2" y="5" rx="2"></rect>
+                <line x1="2" x2="22" y1="10" y2="10"></line>
+              </svg>
+              <span class="flex-1 truncate font-mono">{{ item.number }}</span>
+              <span v-if="item.name" class="text-muted-foreground truncate ml-2">{{ item.name }}</span>
+            </li>
+          </ul>
+        </div>
       </div>
 
       <!-- Created from -->
@@ -835,6 +870,7 @@ const lastActivationChangerOptions = computed(() => page.props.lastActivationCha
 const userNames = computed(() => page.props.userNames || []);
 const userPhones = computed(() => page.props.userPhones || []);
 const userEmails = computed(() => page.props.userEmails || []);
+const userMembershipNumbers = computed(() => page.props.userMembershipNumbers || []);
 // Translations namespace for this page — keyed under admin.member_list.filters
 const t = computed(() => page.props.translations?.admin?.member_list?.filters || {});
 
@@ -844,6 +880,8 @@ const PAID_VIA = ['any', 'paymob', 'vodafone_cash', 'instapay', 'cash_on_deliver
 const emit = defineEmits(['filter-change']);
 
 const props = defineProps({
+  /** The page the filters reload (the members list by default; the card-printing picker passes its own route name). */
+  listRoute: { type: String, default: 'admin.user.membership.list' },
   initialFilters: {
     type: Object,
     default: () => ({
@@ -1285,11 +1323,59 @@ onClickOutside(phoneContainer, () => { showPhoneSuggestions.value = false; });
 let membershipNumberTimeout = null;
 const handleMembershipNumberInput = (event) => {
   filters.value.membership_number = event.target.value;
+  showNumberSuggestions.value = true;
   if (membershipNumberTimeout) clearTimeout(membershipNumberTimeout);
   membershipNumberTimeout = setTimeout(() => {
     applyFilters({ ...filters.value, membership_number: event.target.value });
   }, 300);
 };
+
+// Membership number autocomplete (numbers that contain what was typed, best matches — those that START with it — first)
+const numberContainer = ref(null);
+const showNumberSuggestions = ref(false);
+const highlightedNumberIndex = ref(-1);
+
+const numberSuggestions = computed(() => {
+  const q = (filters.value.membership_number || '').trim().toLowerCase();
+  if (!q) return userMembershipNumbers.value.slice(0, 8);
+  const starts = [];
+  const inside = [];
+  for (const m of userMembershipNumbers.value) {
+    const n = m.number.toLowerCase();
+    if (n.startsWith(q)) starts.push(m);
+    else if (n.includes(q) || (m.name || '').toLowerCase().includes(q)) inside.push(m);
+    if (starts.length >= 8) break;
+  }
+  return [...starts, ...inside].slice(0, 8);
+});
+
+watch(numberSuggestions, () => { highlightedNumberIndex.value = -1; });
+
+const selectNumberSuggestion = (item) => {
+  filters.value.membership_number = item.number;
+  showNumberSuggestions.value = false;
+  highlightedNumberIndex.value = -1;
+  if (membershipNumberTimeout) clearTimeout(membershipNumberTimeout);
+  applyFilters();
+};
+
+const moveNumberSuggestion = (dir) => {
+  if (!numberSuggestions.value.length) return;
+  highlightedNumberIndex.value = Math.max(-1, Math.min(numberSuggestions.value.length - 1, highlightedNumberIndex.value + dir));
+};
+
+const confirmNumberHighlighted = () => {
+  const item = numberSuggestions.value[highlightedNumberIndex.value];
+  if (item) {
+    selectNumberSuggestion(item);
+  } else {
+    showNumberSuggestions.value = false;
+    if (membershipNumberTimeout) clearTimeout(membershipNumberTimeout);
+    applyFilters();
+  }
+};
+
+onClickOutside(numberContainer, () => { showNumberSuggestions.value = false; });
 
 const handleFilter = (isActive) => {
   // Toggle filter: if already selected, deselect it
@@ -1458,7 +1544,7 @@ const applyFilters = (filterValues = null) => {
 
   emit('filter-change', currentFilters);
 
-  router.get(route('admin.user.membership.list'), params, {
+  router.get(route(props.listRoute), params, {
     preserveState: true,
     preserveScroll: true,
     replace: true

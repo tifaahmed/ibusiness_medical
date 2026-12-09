@@ -601,39 +601,80 @@ class CardGenerationService
             return;
         }
 
-        // GD neither shapes nor reorders Arabic, so hand it the visual-order
-        // string the browser's canvas would have produced for the live preview.
-        $text = ArabicText::forRendering($text);
-
-        $fontSize = $field['fontSize'];
         $color = $this->hexToRgb($field['color']);
         $textColor = imagecolorallocate($image, $color[0], $color[1], $color[2]);
 
-        // Auto-shrink: if the text is wider than the box, scale down.
-        $bbox = imagettfbbox($fontSize, 0, $fontPath, $text);
-        $textW = abs($bbox[4] - $bbox[0]);
-        if ($textW > $field['width'] && $textW > 0) {
-            $fontSize *= $field['width'] / $textW;
-        }
+        // Same rule as the browser renderer (cardRenderer.js drawTextField): break the text at spaces into lines that fit the box's width, then
+        // keep the biggest size, up to the field's own, at which the lines also fit its height. GD neither shapes nor reorders Arabic, so
+        // each LINE is handed over in the visual order the browser's canvas would have produced; the wrapping itself is on the logical text.
+        $boxW = (float) $field['width'];
+        $boxH = (float) $field['height'];
+        $widthOf = function (string $line, float $size) use ($fontPath): float {
+            $b = imagettfbbox($size, 0, $fontPath, ArabicText::forRendering($line));
 
-        // Re-measure with the final size.
-        $bbox = imagettfbbox($fontSize, 0, $fontPath, $text);
-        $textW = abs($bbox[4] - $bbox[0]);
-        $textH = abs($bbox[5] - $bbox[1]);
+            return abs($b[4] - $b[0]);
+        };
+        $wrap = function (float $size) use ($text, $boxW, $widthOf): array {
+            $lines = [];
+            $cur = '';
+            foreach (preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $w) {
+                $next = $cur === '' ? $w : $cur.' '.$w;
+                if ($cur !== '' && $widthOf($next, $size) > $boxW) {
+                    $lines[] = $cur;
+                    $cur = $w;
+                } else {
+                    $cur = $next;
+                }
+            }
+            if ($cur !== '') {
+                $lines[] = $cur;
+            }
+
+            return $lines;
+        };
+        $lineFactor = 1.25;
+        $fontSize = (float) $field['fontSize'];
+        $lines = $wrap($fontSize);
+        for ($i = 0; $i < 60 && $fontSize > 4; $i++) {
+            $tooTall = count($lines) > 1 && count($lines) * $fontSize * $lineFactor > $boxH + 0.5; // one line is only held to the width
+            $tooWide = false;
+            foreach ($lines as $l) {
+                if ($widthOf($l, $fontSize) > $boxW + 0.5) {
+                    $tooWide = true;
+                    break;
+                }
+            }
+            if (! $tooTall && ! $tooWide) {
+                break;
+            }
+            $fontSize *= 0.94;
+            $lines = $wrap($fontSize);
+        }
+        if (! $lines) {
+            return;
+        }
 
         $direction = $field['direction'] ?? 'ltr';
-        if ($direction === 'center') {
-            $x = (int) ($field['left'] + ($field['width'] - $textW) / 2);
-        } elseif ($direction === 'rtl') {
-            $x = (int) ($field['left'] + $field['width'] - $textW);
-        } else {
-            $x = (int) $field['left'];
+        $lineH = $fontSize * $lineFactor;
+        $top = $field['top'] + $boxH / 2 - count($lines) * $lineH / 2;
+        // One height for every line (a line with no descenders must not sit higher than its neighbour).
+        $ref = imagettfbbox($fontSize, 0, $fontPath, 'Agخص');
+        $textH = abs($ref[5] - $ref[1]);
+        foreach ($lines as $n => $line) {
+            $visual = ArabicText::forRendering($line);
+            $bbox = imagettfbbox($fontSize, 0, $fontPath, $visual);
+            $textW = abs($bbox[4] - $bbox[0]);
+            if ($direction === 'center') {
+                $x = (int) ($field['left'] + ($boxW - $textW) / 2);
+            } elseif ($direction === 'rtl') {
+                $x = (int) ($field['left'] + $boxW - $textW);
+            } else {
+                $x = (int) $field['left'];
+            }
+            // Each line sits centred in its own slot of the block.
+            $y = (int) ($top + $lineH * $n + ($lineH + $textH) / 2 - $fontSize * 0.14);
+            imagettftext($image, $fontSize, 0, $x, $y, $textColor, $fontPath, $visual);
         }
-
-        // Vertically center in the box.
-        $y = (int) ($field['top'] + ($field['height'] + $textH) / 2);
-
-        imagettftext($image, $fontSize, 0, $x, $y, $textColor, $fontPath, $text);
     }
 
     /**

@@ -27,6 +27,9 @@ class AdminUserMembershipListController extends BaseController
 {
     use ScopesByMembershipCreator;
 
+    /** The Inertia page this list renders into — a subclass (the card-printing picker) shows the same data in its own page. */
+    protected string $component = 'Admin/User/Membership/List';
+
     /**
      * Display a listing of users with their memberships.
      */
@@ -530,7 +533,20 @@ class AdminUserMembershipListController extends BaseController
             ->map(fn ($u) => ['value' => $u->name, 'label' => $u->name])
             ->toArray();
 
-        return Inertia::render('Admin/User/Membership/List', [
+        // Membership numbers for the same kind of suggestion list (number + the holder's name), within the admin's scope.
+        $userMembershipNumbers = Membership::query()
+            ->primary()
+            ->where($completedMembershipScope)
+            ->whereNotNull('membership_number')
+            ->where('membership_number', '!=', '')
+            ->with('user:id,name')
+            ->orderBy('membership_number')
+            ->limit(2000)
+            ->get(['id', 'user_id', 'membership_number'])
+            ->map(fn ($m) => ['id' => $m->id, 'number' => (string) $m->membership_number, 'name' => $m->user?->name])
+            ->toArray();
+
+        return Inertia::render($this->component, [
             'users' => new AdminUserMembershipListCollection($users)->toArray($request),
             'filters' => $filters,
             'partnerOptions' => $partners,
@@ -542,6 +558,7 @@ class AdminUserMembershipListController extends BaseController
             'userNames' => $userNames,
             'userPhones' => $userPhones,
             'userEmails' => $userEmails,
+            'userMembershipNumbers' => $userMembershipNumbers,
             'sort' => $sort,
             'direction' => $direction,
             'chartData' => [

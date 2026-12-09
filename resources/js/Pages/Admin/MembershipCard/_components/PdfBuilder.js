@@ -31,8 +31,8 @@ function drawPin(pdf, L, mirror = false) {
   pdf.line(g.pin.x, g.pin.y - g.pin.r * 0.6, g.pin.x, g.pin.y + g.pin.r * 0.6);
 
   if (!L.guides) return;
-  pdf.setDrawColor(200);
-  pdf.setLineWidth(0.012);
+  pdf.setDrawColor(L.lineGray ?? 200);
+  pdf.setLineWidth((L.lineMm ?? 0.12) / 10);
   g.hLines.forEach((y) => pdf.line(0, y, PAGE_W, y));
   g.vLines.forEach((x) => pdf.line(x, 0, x, PAGE_H));
 }
@@ -186,4 +186,59 @@ export async function buildBatchAndZip(memberships, partner, template, onProgres
 
   const zipBlob = await zip.generateAsync({ type: 'blob' });
   return { batchPdf: batchPdf.output('blob'), zip: zipBlob };
+}
+
+/**
+ * Like buildBackPdf, but every card brings its OWN design: `cards[i] = { membership, partner, template, overrides, contact, values }`.
+ * Used to print members' cards chosen from the members list, where each card may use the general design or its own. The sheet
+ * rules (card places, pin, cut lines, 8 or 10 per page) are the `print` given — the same maths as everything else here.
+ * Modes: 'both' | 'fronts' | 'flipped' | 'mirror' (same meaning as buildBackPdf). The back of each card is its design's back.
+ *
+ * @returns {Promise<Blob>}
+ */
+export async function buildCardsPdf(cards, print, mode, onProgress) {
+  if (!cards.length) throw new Error('No cards to render');
+  const L = sheetLayout(print);
+  const flipCards = mode === 'mirror' || mode === 'mirrorcards';
+  const frontsOnly = mode === 'fronts';
+  const withFronts = mode === 'both' || flipCards || frontsOnly;
+  const pdf = new jsPDF({ unit: 'cm', format: 'a4', orientation: 'portrait' });
+  const total = cards.length;
+  const steps = frontsOnly ? total : total * 2;
+  const pages = Math.ceil(total / L.perPage);
+  const backs = new Map(); // one decoded back per design
+  const backOf = async (template) => {
+    const key = `${template?.back_url || BACK_FALLBACK}|${flipCards ? 1 : 0}`;
+    if (!backs.has(key)) backs.set(key, await backDataUrl(template, flipCards));
+    return backs.get(key);
+  };
+  let first = true;
+  const newPage = (flipped = false) => { if (!first) pdf.addPage(); first = false; drawPin(pdf, L, flipped); };
+
+  for (let page = 0; page < pages; page++) {
+    const from = page * L.perPage;
+    const count = Math.min(L.perPage, total - from);
+
+    if (withFronts) {
+      newPage(false);
+      for (let k = 0; k < count; k++) {
+        const c = cards[from + k];
+        const canvas = await renderCardCanvas({ membership: c.membership, template: c.template, partner: c.partner, overrides: c.overrides ?? null, contact: c.contact ?? null, values: c.values ?? null });
+        const r = slotRect(L, k, false);
+        const front = flipCards ? flippedDataUrl(canvas, canvas.width, canvas.height) : canvas.toDataURL('image/jpeg', 0.92);
+        pdf.addImage(front, 'JPEG', r.x, r.y, r.w, r.h, undefined, 'FAST');
+        if (onProgress) onProgress((from + k + 1) / steps);
+      }
+    }
+
+    if (frontsOnly) continue;
+    newPage(!flipCards);
+    for (let k = 0; k < count; k++) {
+      const b = flipCards ? backRectUnmirrored(L, k, print) : backRect(L, k, print);
+      pdf.addImage(await backOf(cards[from + k].template), 'JPEG', b.x, b.y, b.w, b.h, undefined, 'FAST');
+    }
+    if (onProgress) onProgress(withFronts ? (from + count + total) / (total * 2) : (from + count) / total);
+  }
+
+  return pdf.output('blob');
 }

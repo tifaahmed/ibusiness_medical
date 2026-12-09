@@ -19,6 +19,7 @@ class MembershipCard extends Model implements HasMedia
 
     protected $fillable = [
         'batch_name',
+        'per_page',
         'prefix',
         'display_prefix',
         'display_groups',

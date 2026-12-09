@@ -416,6 +416,8 @@ const props = defineProps({
   /** Card designs from /admin/card-templates, keyed by status. */
   templates: { type: Object, default: () => ({}) },
   initial: { type: Object, default: () => ({}) },
+  /** The layout and typed values this card was saved with, or null when it has none of its own. */
+  saved: { type: Object, default: null },
 });
 
 /** Must match CardTemplateLayoutDefaults::EDITOR_WIDTH. */
@@ -450,7 +452,7 @@ function clone(value) {
 
 // --- The design in play: a partner means `with_partner`, none means
 // `no_partner`, so the whole page follows /admin/card-templates.
-const partnerId = ref(String(props.initial.partner || ''));
+const partnerId = ref(String(props.initial.partner || props.saved?.partner_id || ''));
 
 const activeTemplate = computed(() => {
   const wanted = partnerId.value ? 'with_partner' : 'no_partner';
@@ -501,6 +503,14 @@ function seedValues(template) {
   }
 }
 seedValues(activeTemplate.value);
+// This card was saved with its own design before: show that one again (the member's number and QR address below still win).
+if (props.saved?.layout && (!props.saved.card_template_id || props.saved.card_template_id === activeTemplate.value?.id)) {
+  Object.keys(layout).forEach((key) => { delete layout[key]; });
+  Object.assign(layout, clone(props.saved.layout));
+  for (const [key, v] of Object.entries(props.saved.field_values || {})) {
+    if (!['membership_number', 'barcode', 'qrcode'].includes(key) && v !== null && v !== undefined) values[key] = v;
+  }
+}
 if (props.initial.policy) values.membership_number = String(props.initial.policy);
 if (props.initial.valid) values.valid = String(props.initial.valid);
 
