@@ -103,7 +103,8 @@ class BatchNumbers
                 }
             }
         }
-        $out = array_keys($picked);
+        // PHP turns digit-only array keys into integers (no prefix → 916233, not "916233"); the page needs strings.
+        $out = array_map('strval', array_keys($picked));
         sort($out, SORT_NATURAL);
 
         return $out;

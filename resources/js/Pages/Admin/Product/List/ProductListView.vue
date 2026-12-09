@@ -48,6 +48,10 @@
               :initial-filters="filters"
               :creator-options="creatorOptions"
               :can-filter-by-creator="canFilterByCreator"
+              :product-types="productTypes"
+              :store-options="storeOptions"
+              :store-category-options="storeCategoryOptions"
+              :tag-options="tagOptions"
             />
 </FilterAccordion>
           </div>
@@ -101,6 +105,18 @@ const props = defineProps({
     default: true
   },
   productTypes: {
+    type: Array,
+    default: () => []
+  },
+  storeOptions: {
+    type: Array,
+    default: () => []
+  },
+  storeCategoryOptions: {
+    type: Array,
+    default: () => []
+  },
+  tagOptions: {
     type: Array,
     default: () => []
   }
