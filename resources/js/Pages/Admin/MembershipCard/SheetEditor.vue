@@ -136,6 +136,10 @@
                   <span class="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] leading-4 text-white pointer-events-none">{{ i + 1 }}</span>
                 </div>
               </template>
+              <!-- the empty CUT FRAME: its own layer above the cards, so it is never clipped when it is bigger than a card -->
+              <template v-if="cutFrame">
+                <div v-for="(r, i) in rects" :key="'cf' + i" class="absolute pointer-events-none border-2 border-dashed border-blue-600" :style="cutStyle(r)" :data-testid="'cut-frame-' + i"></div>
+              </template>
             </div>
           </div>
         </div>
@@ -163,6 +167,15 @@
               <button type="button" class="h-11 rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50 cursor-pointer" data-testid="select-none" :disabled="!group.length" @click="clearSelection">Clear</button>
             </div>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="showBox" type="checkbox" class="h-5 w-5" data-testid="show-box" /> Show a red see-through box on every card: its size and place on the sheet (front and back)</label>
+            <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="cutFrame" type="checkbox" class="h-5 w-5" data-testid="cut-frame" /> Show an empty cut frame on every card (the size of your cutter)</label>
+            <div v-if="cutFrame" class="flex flex-wrap items-end gap-2" data-testid="cut-frame-size">
+              <label class="text-xs space-y-1"><span class="block text-muted-foreground">Frame width cm</span>
+                <input v-model.number="cutW" type="number" step="0.05" min="0.5" class="h-11 w-28 rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="cut-w" /></label>
+              <span class="pb-3 text-muted-foreground">×</span>
+              <label class="text-xs space-y-1"><span class="block text-muted-foreground">Frame height cm</span>
+                <input v-model.number="cutH" type="number" step="0.05" min="0.5" class="h-11 w-28 rounded-md border border-border bg-background px-2 text-base tabular-nums" data-testid="cut-h" /></label>
+              <p class="w-full text-xs text-muted-foreground">The frame is centred on each card and follows it when you move it. Screen only: it is not in the PDF.</p>
+            </div>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="multi" type="checkbox" class="h-5 w-5" data-testid="multi-select" /> Select several cards: tap each one (or hold Ctrl / Shift and click). Selected cards move together.</label>
             <label class="flex items-center gap-2 text-sm min-h-[40px]"><input v-model="moveAll" type="checkbox" class="h-5 w-5" data-testid="move-all" /> {{ t.move_all || 'Drag / nudge moves ALL cards together' }}</label>
           </div>
@@ -424,6 +437,13 @@ const boxStyle = (r) => ({ left: r.x * scale.value + 'px', top: r.y * scale.valu
 // ---- editing -------------------------------------------------------------------------------------------------------
 const selected = ref(null);
 const group = ref([]); // every selected card (indexes); they are dragged and nudged together
+const cutFrame = ref(false); // empty dashed frame = the cutter's size, centred on every card (screen only)
+const cutW = ref(5.4);
+const cutH = ref(8.6);
+const cutStyle = (r) => {
+  const w = Math.max(0.5, Number(cutW.value) || 0.5), h = Math.max(0.5, Number(cutH.value) || 0.5);
+  return { left: (r.x + (r.w - w) / 2) * scale.value + 'px', top: (r.y + (r.h - h) / 2) * scale.value + 'px', width: w * scale.value + 'px', height: h * scale.value + 'px' };
+};
 const showBox = ref(true); // red see-through box over every card with its size and place
 const multi = ref(false); // tap-to-add mode, for touch screens where there is no Ctrl key
 const moveAll = ref(false);
