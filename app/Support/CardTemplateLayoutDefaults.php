@@ -48,6 +48,18 @@ class CardTemplateLayoutDefaults
     /** Fields whose value is an image URL. */
     public const IMAGE_FIELDS = ['logo', 'partner_logo'];
 
+    /**
+     * Extra pictures an admin adds to a template (any number). Each is a layout box keyed
+     * `image_<id>` whose picture path lives in sample_data under the same key; the upload
+     * arrives as `sample_image_<id>`. Renderers draw every key matching this pattern.
+     */
+    public const EXTRA_IMAGE_PATTERN = '/^image_[a-z0-9]{4,24}$/';
+
+    public static function isExtraImage(string $key): bool
+    {
+        return (bool) preg_match(self::EXTRA_IMAGE_PATTERN, $key);
+    }
+
     /** Fields generated from a payload rather than positioned artwork. */
     public const CODE_FIELDS = ['qrcode', 'barcode'];
 

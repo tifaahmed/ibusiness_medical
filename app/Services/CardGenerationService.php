@@ -247,8 +247,12 @@ class CardGenerationService
             }
         }
 
-        // 1. Draw image fields first (logo, partner_logo).
-        foreach (['logo', 'partner_logo'] as $key) {
+        // 1. Draw image fields first (logo, partner_logo, then any extra pictures the admin added).
+        $imageKeys = array_merge(
+            ['logo', 'partner_logo'],
+            array_values(array_filter(array_keys($fields), fn (string $key) => CardTemplateLayoutDefaults::isExtraImage($key))),
+        );
+        foreach ($imageKeys as $key) {
             if (! isset($fields[$key]) || empty($values[$key])) {
                 continue;
             }

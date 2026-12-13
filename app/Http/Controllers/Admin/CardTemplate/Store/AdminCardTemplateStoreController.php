@@ -15,7 +15,7 @@ class AdminCardTemplateStoreController extends Controller
 
     public function __invoke(CardTemplateRequest $request): JsonResponse
     {
-        $data = $request->safe()->except($this->nonColumnInputs());
+        $data = $request->safe()->except($this->nonColumnInputs($request));
         $data = $this->storeArtwork($request, $data);
 
         // A template with no layout posted starts from the shipped defaults
