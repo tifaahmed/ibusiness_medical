@@ -50,6 +50,13 @@ class LoyaltyController extends Controller
     /** The caller's ranking among the phone numbers the app sends (contacts or typed). The numbers are never stored or logged. */
     public function friends(Request $request, \App\Services\Loyalty\QuizLeaderboard $board): JsonResponse
     {
+        // Newer app builds send SHA-256 hashes of E.164 numbers only (Apple 2.5.19); `phones` stays for older builds and typed numbers.
+        if ($request->has('hashes')) {
+            $data = $request->validate(['hashes' => ['required', 'array', 'max:5000'], 'hashes.*' => ['string', 'regex:/^[0-9a-fA-F]{64}$/']]);
+
+            return response()->json(['success' => true, 'data' => ['friends' => $board->friendsByHash($request->user(), $data['hashes'])]]);
+        }
+
         $data = $request->validate(['phones' => ['present', 'array', 'max:5000'], 'phones.*' => ['string', 'max:32']]);
 
         return response()->json(['success' => true, 'data' => ['friends' => $board->friends($request->user(), $data['phones'])]]);

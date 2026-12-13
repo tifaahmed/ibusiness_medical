@@ -72,6 +72,12 @@ class LogApiFailures
             }
         }
 
+        // «Rank among friends» carries hashed contact numbers (Apple 2.5.19): keep nothing of what was sent or of the field-level errors.
+        if ($request->route()?->getName() === 'me.loyalty.friends') {
+            $context['fields'] = ['(not logged)'];
+            unset($context['errors']);
+        }
+
         $message = "API {$status} {$context['method']} {$context['path']}";
 
         $status >= 500

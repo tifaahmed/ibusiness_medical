@@ -88,6 +88,54 @@ class QuizLeaderboard
             }
         }
 
+        return $this->rank($member, $matched);
+    }
+
+    /**
+     * Same ranking, but the app sends only SHA-256 hashes (lower-case hex) of E.164 numbers ("+201012345678"), never the numbers.
+     * Each friend comes back with the hash AS SENT. The hashes are compared in memory and never stored or logged.
+     *
+     * @param  list<string>  $hashes
+     * @return list<array{rank: int, phone: string|null, name: string, points: int, me: bool}>
+     */
+    public function friendsByHash(User $member, array $hashes): array
+    {
+        $wanted = array_fill_keys(array_map('strtolower', $hashes), true);
+        $matched = [];
+        User::query()->toBase()->whereNull('deleted_at')->whereNotNull('phone')->where('id', '!=', $member->id)
+            ->select(['id', 'phone'])->orderBy('id')->chunkById(2000, function ($rows) use (&$matched, $wanted) {
+                foreach ($rows as $row) {
+                    $e164 = self::e164((string) $row->phone);
+                    if ($e164 !== null && isset($wanted[hash('sha256', $e164)])) {
+                        $matched[(int) $row->id] = hash('sha256', $e164);
+                    }
+                }
+            });
+
+        return $this->rank($member, $matched);
+    }
+
+    /** A stored number as E.164: a local Egyptian 0-number gets +20, a number that already carries its country code keeps it. */
+    public static function e164(string $stored): ?string
+    {
+        $digits = preg_replace('/\D+/', '', PhoneNumbers::foldDigits($stored)) ?? '';
+        $digits = preg_replace('/^00/', '', $digits) ?? '';
+        if ($digits === '') {
+            return null;
+        }
+        if ($digits[0] === '0') {
+            $digits = '20'.ltrim($digits, '0');
+        }
+
+        return strlen($digits) >= 8 && strlen($digits) <= 15 ? '+'.$digits : null;
+    }
+
+    /**
+     * @param  array<int, string|null>  $matched  user id → what to hand back as `phone`
+     * @return list<array{rank: int, phone: string|null, name: string, points: int, me: bool}>
+     */
+    private function rank(User $member, array $matched): array
+    {
         $ids = [...array_keys($matched), $member->id];
         $players = LoyaltyTransaction::query()->where('source', LoyaltyTransaction::SOURCE_QUIZ)->whereIn('user_id', $ids)->select('user_id')->distinct();
         $rows = LoyaltyTransaction::query()
