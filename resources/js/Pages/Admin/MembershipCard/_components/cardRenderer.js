@@ -36,6 +36,8 @@ const QR_CORNER_RADIUS = 18 / 281;
 
 const TEXT_FIELDS = ['slogan', 'membership_number', 'facebook', 'website', 'phone', 'full_name', 'expiry_date'];
 const IMAGE_FIELDS = ['logo', 'partner_logo'];
+// Extra pictures an admin adds to a template: layout keys `image_<id>` (same pattern as CardTemplateLayoutDefaults::EXTRA_IMAGE_PATTERN).
+export const isExtraImageKey = (key) => /^image_[a-z0-9]{4,24}$/.test(key);
 
 /** Mirrors CardTemplateLayoutDefaults::layout() — used when no template is given. */
 export const FALLBACK_LAYOUT = {
@@ -486,8 +488,9 @@ export async function renderCardCanvas({
   values.partner_logo = partner?.image
     || ((partner || placeholderPartnerLogo) ? values.partner_logo : null);
 
-  // --- Images (partner logo) — drawn first so codes and text sit above.
-  for (const key of IMAGE_FIELDS) {
+  // --- Images (logo, partner logo, then any extra pictures) — drawn first so codes and text sit above.
+  const imageKeys = [...IMAGE_FIELDS, ...Object.keys(fields).filter(isExtraImageKey)];
+  for (const key of imageKeys) {
     const field = fields[key];
     if (!field || !values[key]) continue;
     drawImageField(ctx, field, await loadImage(values[key]));

@@ -14,7 +14,7 @@ class AdminCardTemplateUpdateController extends Controller
 
     public function __invoke(CardTemplateRequest $request, CardTemplate $cardTemplate): JsonResponse
     {
-        $data = $request->safe()->except($this->nonColumnInputs());
+        $data = $request->safe()->except($this->nonColumnInputs($request));
         $data = $this->storeArtwork($request, $data);
 
         // Merge rather than replace: the form may post only the fields it shows

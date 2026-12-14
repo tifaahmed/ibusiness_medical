@@ -78,7 +78,37 @@ class CardTemplateRequest extends FormRequest
             $rules["sample_{$field}"] = ['nullable', 'image'];
         }
 
+        // Extra pictures (any number): the same box rules as a field, plus a path and an upload.
+        foreach ($this->extraImageKeys() as $key) {
+            $rules["layout.{$key}.x"] = ['required_with:layout', 'numeric', 'min:-1', 'max:2'];
+            $rules["layout.{$key}.y"] = ['required_with:layout', 'numeric', 'min:-1', 'max:2'];
+            $rules["layout.{$key}.width"] = ['required_with:layout', 'numeric', 'min:0', 'max:2'];
+            $rules["layout.{$key}.height"] = ['required_with:layout', 'numeric', 'min:0', 'max:2'];
+            $rules["layout.{$key}.hidden"] = ['nullable', 'boolean'];
+            $rules["sample_data.{$key}"] = ['nullable', 'string', 'max:255'];
+            $rules["sample_{$key}"] = ['nullable', 'image'];
+        }
+
         return $rules;
+    }
+
+    /**
+     * The extra-image keys (`image_<id>`) present in the posted layout.
+     *
+     * @return array<int, string>
+     */
+    public function extraImageKeys(): array
+    {
+        $layout = $this->input('layout');
+
+        if (! is_array($layout)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_keys($layout),
+            fn ($key) => is_string($key) && CardTemplateLayoutDefaults::isExtraImage($key),
+        ));
     }
 
     /**

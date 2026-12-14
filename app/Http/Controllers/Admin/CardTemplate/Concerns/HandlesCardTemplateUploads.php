@@ -13,9 +13,13 @@ trait HandlesCardTemplateUploads
      *
      * @return array<string>
      */
-    protected function nonColumnInputs(): array
+    protected function nonColumnInputs(CardTemplateRequest $request): array
     {
-        return ['clear_sample_card', ...CardTemplateRequest::sampleImageUploadKeys()];
+        return [
+            'clear_sample_card',
+            ...CardTemplateRequest::sampleImageUploadKeys(),
+            ...array_map(fn (string $key) => "sample_{$key}", $request->extraImageKeys()),
+        ];
     }
 
     /**
@@ -54,7 +58,7 @@ trait HandlesCardTemplateUploads
      */
     protected function mergeSampleImageUploads(CardTemplateRequest $request, array $sampleData): array
     {
-        foreach (CardTemplateRequest::UPLOADABLE_SAMPLE_IMAGE_FIELDS as $field) {
+        foreach ([...CardTemplateRequest::UPLOADABLE_SAMPLE_IMAGE_FIELDS, ...$request->extraImageKeys()] as $field) {
             if ($request->hasFile("sample_{$field}")) {
                 // Unlike the columns, sample_data has no `*_url` accessor to add
                 // the leading slash, and the renderer loads these paths straight

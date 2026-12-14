@@ -192,6 +192,18 @@
               {{ label(key) }}
             </button>
           </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 rounded-md h-8 px-2.5 text-xs font-medium border border-border hover:bg-muted cursor-pointer disabled:opacity-50"
+              :disabled="busy"
+              data-testid="add-image"
+              @click="addImage"
+            >
+              + Add picture
+            </button>
+            <span class="text-[10px] text-muted-foreground">Any number of pictures; each is drawn on every card.</span>
+          </div>
           <p v-if="adminHidden.length" class="text-[11px] value-warning" data-testid="hidden-fields-note">
             Hidden from the card: {{ adminHidden.map(label).join(', ') }}
           </p>
@@ -358,6 +370,16 @@
                   <p class="text-[10px] text-muted-foreground truncate" :title="sampleImageLabel(selected)">
                     {{ sampleImageLabel(selected) }}
                   </p>
+                  <button
+                    v-if="isExtraImageKey(selected)"
+                    type="button"
+                    class="text-[11px] text-red-600 hover:underline cursor-pointer"
+                    :disabled="busy"
+                    data-testid="remove-image"
+                    @click="removeImage(selected)"
+                  >
+                    Remove this picture from the template
+                  </button>
                 </div>
               </div>
 
@@ -369,6 +391,9 @@
                 <template v-if="selected === 'partner_logo'">
                   A generated card uses the member's own partner logo; this image is the template's
                   placeholder, shown in previews and on cards whose partner has no logo of its own.
+                </template>
+                <template v-else-if="isExtraImageKey(selected)">
+                  An extra picture: drawn on every card cut from this template, in the place you set.
                 </template>
                 <template v-else>
                   Fixed for the whole template — every card cut from it prints this logo.
@@ -440,7 +465,7 @@ import { useElementSize } from '@vueuse/core';
 import { AppLayout } from '@/Pages/Admin/Layout/Layout.js';
 import CardPreview from '@/Pages/Admin/MembershipCard/_components/CardPreview.vue';
 import { drawBarcode } from '@/Pages/Admin/MembershipCard/_components/code128.js';
-import { assetUrl, qrFrameOn } from '@/Pages/Admin/MembershipCard/_components/cardRenderer.js';
+import { assetUrl, isExtraImageKey, qrFrameOn } from '@/Pages/Admin/MembershipCard/_components/cardRenderer.js';
 import { applyDateParts } from '@/Pages/Admin/MembershipCard/_components/dateParts.js';
 
 // How a field's text sits in its box.
@@ -563,11 +588,16 @@ function setHidden(key, hidden) {
 const field = computed(() => (selected.value ? form.layout[selected.value] : null));
 
 const isTextField = (key) => props.defaults.text_fields.includes(key);
-const isImageField = (key) => props.defaults.image_fields.includes(key);
+// Extra pictures the admin added (any number): layout keys `image_<id>`.
+const extraImageKeys = computed(() => Object.keys(form.layout).filter(isExtraImageKey));
+const isImageField = (key) => props.defaults.image_fields.includes(key) || isExtraImageKey(key);
 // Image slots the admin can upload a template-level picture for. The backend
 // accepts these as `sample_{field}` files (CardTemplateRequest).
-const isUploadableImageField = (key) => props.defaults.image_fields.includes(key);
-const label = (key) => LABELS[key] ?? key ?? '—';
+const isUploadableImageField = (key) => isImageField(key);
+const label = (key) => {
+  if (isExtraImageKey(key)) return `Picture ${extraImageKeys.value.indexOf(key) + 1}`;
+  return LABELS[key] ?? key ?? '—';
+};
 const round = (n) => Math.round(Number(n) * 10) / 10;
 
 // The renderer takes the same shape a card_templates row has, so the preview
@@ -840,9 +870,33 @@ function clamp(value, min = -1) {
   return Math.min(2, Math.max(min, Number(value.toFixed(4))));
 }
 
+// Reset puts the shipped fields back; the admin's extra pictures are kept (a reset never deletes an upload).
 function resetLayout() {
-  form.layout = clone(props.defaults.layout);
-  form.sample_data = clone(props.defaults.sample_data);
+  const extras = Object.fromEntries(Object.entries(form.layout).filter(([key]) => isExtraImageKey(key)));
+  const extraData = Object.fromEntries(Object.entries(form.sample_data).filter(([key]) => isExtraImageKey(key)));
+  form.layout = { ...clone(props.defaults.layout), ...extras };
+  form.sample_data = { ...clone(props.defaults.sample_data), ...extraData };
+}
+
+// --- Extra pictures: any number, each its own box and upload.
+function addImage() {
+  if (busy.value) return;
+  let key;
+  do {
+    key = `image_${Math.random().toString(36).slice(2, 10)}`;
+  } while (form.layout[key]);
+  form.layout[key] = { x: 0.4, y: 0.4, width: 0.2, height: 0.2 };
+  form.sample_data[key] = '';
+  selected.value = key;
+}
+
+function removeImage(key) {
+  if (busy.value || !isExtraImageKey(key)) return;
+  revokeSampleImage(key);
+  delete sampleImageFiles[key];
+  delete form.layout[key];
+  delete form.sample_data[key];
+  selected.value = visibleFields.value[0] ?? availableFields.value[0] ?? null;
 }
 
 async function save({ stay = false } = {}) {
