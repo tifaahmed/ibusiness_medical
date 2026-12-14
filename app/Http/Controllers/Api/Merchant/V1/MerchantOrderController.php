@@ -4,204 +4,275 @@ namespace App\Http\Controllers\Api\Merchant\V1;
 
 use App\Enums\Order\DeliveryStatusEnum;
 use App\Enums\Order\OrderStatusEnum;
+use App\Enums\Order\PaymentStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderLog;
+use App\Models\OrderPart;
 use App\Models\Store;
+use App\Support\OrderParts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
+/**
+ * A merchant sees and moves ONLY the part of an order that belongs to their store (`order_parts`) — its delivery and payment, and only after the ADMIN has approved the order (approval/rejection is the admin's alone).
+ * The overall order state is derived from the parts by App\Support\OrderParts — never written here directly.
+ * Nothing about other stores' lines, amounts or statuses is ever returned.
+ */
 class MerchantOrderController extends Controller
 {
+    public const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray'];
+
     public function index(Request $request, Store $store): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
         $status = $request->query('status');
 
-        $orders = $this->storeOrdersQuery($store)
-            ->when($q !== '', function ($query) use ($q) {
-                $query->where(function ($inner) use ($q) {
-                    $inner->where('order_code', 'like', "%{$q}%")
-                        ->orWhere('customer_full_name', 'like', "%{$q}%")
-                        ->orWhere('customer_phone', 'like', "%{$q}%");
-                });
-            })
-            ->when($status && $status !== 'all', fn ($query) => $query->where('order_status', $status))
-            ->latest('id')
+        $parts = OrderPart::query()
+            ->where('store_id', $store->id)->where('items_count', '>', 0)
+            ->whereHas('order')
+            ->with('order')
+            ->when($q !== '', fn ($query) => $query->whereHas('order', fn ($o) => $o->where(fn ($i) => $i
+                ->where('order_code', 'like', "%{$q}%")->orWhere('customer_full_name', 'like', "%{$q}%")->orWhere('customer_phone', 'like', "%{$q}%"))))
+            ->when($status && $status !== 'all' && in_array($status, OrderStatusEnum::values(), true), fn ($query) => $query->where('order_status', $status))
+            // Hidden orders stay out of the list unless asked for (`hidden=1` shows only them); nothing is deleted.
+            ->when($request->boolean('hidden'), fn ($query) => $query->whereNotNull('hidden_at'), fn ($query) => $query->whereNull('hidden_at'))
+            ->when(in_array($request->query('color'), self::COLORS, true), fn ($query) => $query->where('row_color', $request->query('color')))
+            ->latest('order_id')
             ->paginate(min((int) $request->query('per_page', 20), 100));
 
         return response()->json([
-            'data' => collect($orders->items())->map(fn (Order $o) => $this->summary($o))->values(),
+            'data' => collect($parts->items())->map(fn (OrderPart $p) => $this->summary($p))->values(),
             'meta' => [
-                'currentPage' => $orders->currentPage(),
-                'lastPage' => $orders->lastPage(),
-                'perPage' => $orders->perPage(),
-                'total' => $orders->total(),
+                'currentPage' => $parts->currentPage(),
+                'lastPage' => $parts->lastPage(),
+                'perPage' => $parts->perPage(),
+                'total' => $parts->total(),
             ],
         ]);
     }
 
     public function show(Store $store, Order $order): JsonResponse
     {
-        $this->assertStoreOrder($store, $order);
-        $order->load(['products' => fn ($q) => $q->where('order_products.store_id', $store->id)]);
-
-        return response()->json(['data' => $this->detail($order)]);
+        return response()->json(['data' => $this->detail($this->part($store, $order))]);
     }
 
-    public function accept(Store $store, Order $order): JsonResponse
+    /** Printable data. `receipt` is deliberately limited (small slip handed over the counter); `a4` is the full document. */
+    public function print(Request $request, Store $store, Order $order): JsonResponse
     {
-        return $this->transition($store, $order, ['order_status' => OrderStatusEnum::PENDING->value], 'merchant_accepted');
+        $part = $this->part($store, $order);
+        $format = $request->query('format') === 'receipt' ? 'receipt' : 'a4';
+        $d = $this->detail($part);
+        $o = $part->order;
+
+        $base = [
+            'format' => $format,
+            'code' => $d['code'],
+            'createdAt' => $d['createdAt'],
+            'storeName' => $part->storeLabel(),
+            'items' => collect($d['items'])->map(fn ($i) => ['name' => $i['name'], 'quantity' => $i['quantity'], 'price' => $i['price'], 'total' => $i['total']])->values(),
+            'total' => $d['total'],
+            'paymentType' => $d['paymentType'],
+            'paymentStatus' => $d['paymentStatus'],
+            'currency' => 'EGP',
+        ];
+
+        if ($format === 'receipt') {
+            return response()->json(['data' => $base + [
+                'customerFirstName' => explode(' ', trim((string) $o->customer_full_name))[0] ?? '',
+                'area' => trim(implode(' - ', array_filter([$o->customer_city, $o->customer_governorate]))),
+            ]]);
+        }
+
+        return response()->json(['data' => $base + [
+            'customerName' => $d['customerName'],
+            'customerPhone' => $d['customerPhone'],
+            'address' => $d['address'],
+            'notes' => $d['notes'],
+            'deliveryStatus' => $d['deliveryStatus'],
+            'status' => $d['status'],
+            'courier' => $d['courier'],
+            'trackingNumber' => $d['trackingNumber'],
+            'sharedWithOthers' => $d['sharedWithOthers'],
+        ]]);
     }
 
+    /** The store's own marks on its part of an order: hide it from the list and/or colour its row. Never touches the order itself. */
+    public function mark(Request $request, Store $store, Order $order): JsonResponse
+    {
+        $data = $request->validate([
+            'hidden' => ['sometimes', 'boolean'],
+            'color' => ['sometimes', 'nullable', Rule::in(self::COLORS)],
+        ]);
+        $part = $this->part($store, $order);
+        $updates = [];
+        if (array_key_exists('hidden', $data)) {
+            $updates['hidden_at'] = $data['hidden'] ? ($part->hidden_at ?? now()) : null;
+        }
+        if (array_key_exists('color', $data)) {
+            $updates['row_color'] = $data['color'];
+        }
+        $part->update($updates);
+
+        return response()->json(['data' => $this->summary($part->fresh(['order']))]);
+    }
+
+    /** The store accepts its own part of the order (only while it is still waiting). */
+    public function accept(Request $request, Store $store, Order $order): JsonResponse
+    {
+        return $this->change($request, $store, $order, ['order_status' => OrderStatusEnum::SUCCESS->value], 'merchant_accepted');
+    }
+
+    /** The store rejects its own part, with a reason. Money already paid for it goes back only through a refund request the administration decides. */
     public function reject(Request $request, Store $store, Order $order): JsonResponse
     {
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
-        $before = $order->order_status?->value ?? (string) $order->order_status;
-        $this->assertStoreOrder($store, $order);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 
-        DB::transaction(function () use ($order, $data, $before, $request) {
-            $order->update([
-                'order_status' => OrderStatusEnum::FAILED->value,
-                'cancel_reason' => $data['reason'] ?? $order->cancel_reason,
-            ]);
-            $this->log($order, 'order_status', $before, OrderStatusEnum::FAILED->value, $request, 'merchant_rejected');
-        });
-
-        return response()->json(['data' => $this->detail($order->fresh(['products']))]);
+        return $this->change($request, $store, $order, ['order_status' => OrderStatusEnum::FAILED->value, 'cancel_reason' => $data['reason']], 'merchant_rejected');
     }
 
-    public function prepare(Store $store, Order $order): JsonResponse
+    public function prepare(Request $request, Store $store, Order $order): JsonResponse
     {
-        // No dedicated "processing" order_status enum in existing system; keep status and mark delivery pending/processing context via log.
-        $this->assertStoreOrder($store, $order);
-        $this->log($order, 'fulfillment', $order->delivery_status?->value ?? (string) $order->delivery_status, 'processing', request(), 'merchant_preparing');
-        return response()->json(['data' => $this->detail($order->fresh(['products']))]);
+        return $this->change($request, $store, $order, ['delivery_status' => DeliveryStatusEnum::PROCESSING->value], 'merchant_preparing');
     }
 
     public function ship(Request $request, Store $store, Order $order): JsonResponse
     {
-        $this->assertStoreOrder($store, $order);
         $data = $request->validate([
             'carrier' => ['nullable', 'string', 'max:100'],
             'tracking_number' => ['nullable', 'string', 'max:190'],
-            'courier_awb' => ['nullable', 'string', 'max:190'],
         ]);
 
-        $before = $order->delivery_status?->value ?? (string) $order->delivery_status;
-        DB::transaction(function () use ($order, $data, $before, $request) {
-            $order->update([
-                'delivery_status' => DeliveryStatusEnum::SHIPPED->value,
-                'courier' => $data['carrier'] ?? $order->courier,
-                'courier_awb' => $data['tracking_number'] ?? $data['courier_awb'] ?? $order->courier_awb,
-                'courier_shipment_id' => $order->courier_shipment_id,
-                'shipped_at' => $order->shipped_at ?? now(),
-            ]);
-            $this->log($order, 'delivery_status', $before, DeliveryStatusEnum::SHIPPED->value, $request, 'merchant_shipped');
-        });
-
-        return response()->json(['data' => $this->detail($order->fresh(['products']))]);
+        return $this->change($request, $store, $order, [
+            'delivery_status' => DeliveryStatusEnum::ON_DELIVERY->value,
+            'courier' => $data['carrier'] ?? null,
+            'tracking_number' => $data['tracking_number'] ?? null,
+            'shipped_at' => now(),
+        ], 'merchant_shipped');
     }
 
     public function updateStatus(Request $request, Store $store, Order $order): JsonResponse
     {
-        $this->assertStoreOrder($store, $order);
         $data = $request->validate([
-            'order_status' => ['nullable', Rule::in(OrderStatusEnum::values())],
             'delivery_status' => ['nullable', Rule::in(DeliveryStatusEnum::values())],
+            'payment_status' => ['nullable', Rule::in([PaymentStatusEnum::PENDING->value, PaymentStatusEnum::ACCEPTED->value, PaymentStatusEnum::REJECTED->value, PaymentStatusEnum::CANCELED->value])],
         ]);
 
-        DB::transaction(function () use ($order, $data, $request) {
-            $beforeOrder = $order->order_status?->value ?? (string) $order->order_status;
-            $beforeDelivery = $order->delivery_status?->value ?? (string) $order->delivery_status;
-            $updates = [];
-            if (! empty($data['order_status'])) $updates['order_status'] = $data['order_status'];
-            if (! empty($data['delivery_status'])) $updates['delivery_status'] = $data['delivery_status'];
-            if ($updates) $order->update($updates);
-            if (array_key_exists('order_status', $updates)) {
-                $this->log($order, 'order_status', $beforeOrder, $updates['order_status'], $request, 'merchant_status_update');
-            }
-            if (array_key_exists('delivery_status', $updates)) {
-                $this->log($order, 'delivery_status', $beforeDelivery, $updates['delivery_status'], $request, 'merchant_status_update');
-            }
-        });
-
-        return response()->json(['data' => $this->detail($order->fresh(['products']))]);
+        return $this->change($request, $store, $order, array_filter($data, fn ($v) => $v !== null), 'merchant_status_update');
     }
 
-    private function storeOrdersQuery(Store $store)
+    /** Apply a change to THIS store's part only, log it, then let the order's overall state follow the parts. */
+    private function change(Request $request, Store $store, Order $order, array $updates, string $action): JsonResponse
     {
-        return Order::query()->whereHas('products', fn ($q) => $q->where('order_products.store_id', $store->id));
+        $part = $this->part($store, $order);
+        $parent = $part->order;
+
+        if (isset($updates['payment_status']) && $parent->payment_type?->value === 'paymob') {
+            throw ValidationException::withMessages(['payment_status' => 'This order is paid online through the platform; its payment status is not changed by the store.']);
+        }
+        // The store decides its own part once (accept / reject); delivery and payment are worked only on an accepted part.
+        $deciding = isset($updates['order_status']);
+        if ($deciding && $part->order_status !== OrderStatusEnum::PENDING->value) {
+            throw ValidationException::withMessages(['order_status' => 'This part was already decided.']);
+        }
+        if (! $deciding && $part->order_status !== OrderStatusEnum::SUCCESS->value) {
+            throw ValidationException::withMessages(['order_status' => $part->order_status === OrderStatusEnum::FAILED->value
+                ? 'This part was rejected.'
+                : 'Accept this part of the order first.']);
+        }
+
+        try {
+            DB::transaction(function () use ($part, $updates, $action, $request, $store) {
+                $locked = OrderPart::query()->lockForUpdate()->findOrFail($part->id);
+                $old = [];
+                $new = [];
+                foreach ($updates as $field => $value) {
+                    $current = $locked->{$field} instanceof \DateTimeInterface ? $locked->{$field}->toISOString() : $locked->{$field};
+                    $newCmp = $value instanceof \DateTimeInterface ? $value->toISOString() : $value;
+                    if ((string) $current !== (string) $newCmp) {
+                        $old[$field] = $current;
+                        $new[$field] = $newCmp;
+                    }
+                }
+                if ($new === []) {
+                    return;
+                }
+                $locked->update($updates);
+
+                $meta = ['store_id' => $store->id, 'part' => true, 'action' => $action];
+                foreach (['order_status' => OrderLog::ACTION_ORDER_STATUS_CHANGED, 'delivery_status' => OrderLog::ACTION_DELIVERY_STATUS_CHANGED, 'payment_status' => OrderLog::ACTION_PAYMENT_STATUS_CHANGED] as $field => $logAction) {
+                    if (isset($new[$field])) {
+                        OrderLog::record($locked->order_id, Auth::id(), $logAction, [$field => $old[$field]], [$field => $new[$field]] + $meta, $request);
+                    }
+                }
+                OrderParts::recompute($locked->order, Auth::id(), $request, ['store_id' => $store->id]);
+            });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('merchant.order_part_change_failed', ['order_id' => $order->id, 'store_id' => $store->id, 'error' => $e->getMessage()]);
+            throw $e;
+        }
+
+        return response()->json(['data' => $this->detail($part->fresh(['order']))]);
     }
 
-    private function assertStoreOrder(Store $store, Order $order): void
+    private function part(Store $store, Order $order): OrderPart
     {
-        $belongs = Order::query()
-            ->whereKey($order->id)
-            ->whereHas('products', fn ($q) => $q->where('order_products.store_id', $store->id))
-            ->exists();
-        abort_unless($belongs, 404);
+        return OrderPart::query()->where('order_id', $order->id)->where('store_id', $store->id)->where('items_count', '>', 0)->with('order')->firstOr(fn () => abort(404));
     }
 
-    private function transition(Store $store, Order $order, array $updates, string $action): JsonResponse
+    private function summary(OrderPart $p): array
     {
-        $this->assertStoreOrder($store, $order);
-        DB::transaction(function () use ($order, $updates, $action) {
-            $before = $order->order_status?->value ?? (string) $order->order_status;
-            $order->update($updates);
-            if (isset($updates['order_status'])) {
-                $this->log($order, 'order_status', $before, $updates['order_status'], request(), $action);
-            }
-        });
-        return response()->json(['data' => $this->detail($order->fresh(['products']))]);
-    }
+        $o = $p->order;
 
-    private function log(Order $order, string $field, $old, $new, Request $request, string $action): void
-    {
-        if ((string) $old === (string) $new) return;
-        OrderLog::query()->create([
-            'order_id' => $order->id,
-            'user_id' => Auth::id(),
-            'action' => $action,
-            'field' => $field,
-            'old_value' => is_scalar($old) || $old === null ? ($old === null ? null : (string) $old) : json_encode($old),
-            'new_value' => is_scalar($new) || $new === null ? ($new === null ? null : (string) $new) : json_encode($new),
-            'ip_address' => $request->ip(),
-            'user_agent' => substr((string) $request->userAgent(), 0, 1000),
-        ]);
-    }
-
-    private function summary(Order $o): array
-    {
         return [
             'id' => $o->id,
             'code' => $o->order_code,
             'customerName' => $o->customer_full_name,
             'customerPhone' => $o->customer_phone,
-            'total' => (float) $o->total_amount,
-            'paymentStatus' => $o->payment_status?->value ?? $o->payment_status,
-            'deliveryStatus' => $o->delivery_status?->value ?? $o->delivery_status,
-            'status' => $o->order_status?->value ?? $o->order_status,
+            // This store's part only — never the order's grand total, which includes other stores.
+            'total' => (float) $p->subtotal,
+            'itemsCount' => (int) $p->items_count,
+            'paymentStatus' => $p->payment_status,
+            'deliveryStatus' => $p->delivery_status,
+            'status' => $p->order_status,
+            'hidden' => $p->hidden_at !== null,
+            'color' => $p->row_color,
+            'paymentType' => $o->payment_type?->value ?? $o->payment_type,
+            'sharedWithOthers' => OrderPart::query()->where('order_id', $o->id)->where('store_id', '!=', $p->store_id)->where('items_count', '>', 0)->exists(),
             'createdAt' => optional($o->created_at)->toISOString(),
         ];
     }
 
-    private function detail(Order $o): array
+    private function detail(OrderPart $p): array
     {
-        return $this->summary($o) + [
-            'address' => $o->customer_address,
+        $o = $p->order;
+        // `customer_address` already holds the full address as typed; compose from the parts only when it is empty.
+        $address = trim((string) $o->customer_address) !== '' ? trim((string) $o->customer_address) : trim(implode('، ', array_filter([$o->customer_street, $o->customer_building_number ? 'مبنى '.$o->customer_building_number : null, $o->customer_floor_number ? 'دور '.$o->customer_floor_number : null, $o->customer_apartment_number ? 'شقة '.$o->customer_apartment_number : null, $o->customer_special_mark, $o->customer_city, $o->customer_governorate])));
+
+        return $this->summary($p) + [
+            'address' => $address,
             'notes' => $o->notes,
-            'items' => $o->products->map(fn ($p) => [
-                'id' => $p->id,
-                'productId' => $p->product_id,
-                'name' => $p->name,
-                'quantity' => (int) $p->quantity,
-                'price' => (float) ($p->new_price ?? 0),
-                'total' => (float) ($p->line_total ?? 0),
-                'image' => $p->image,
+            'courier' => $p->courier,
+            'trackingNumber' => $p->tracking_number,
+            'shippedAt' => optional($p->shipped_at)->toISOString(),
+            'cancelReason' => $p->cancel_reason,
+            'canChangePayment' => ($o->payment_type?->value ?? $o->payment_type) !== 'paymob',
+            'items' => $p->lineItems()->map(fn ($l) => [
+                'id' => $l->id,
+                'productId' => $l->product_id,
+                'name' => ($t = $l->getTranslations('name')) ? ($t['ar'] ?? $t['en'] ?? (string) reset($t)) : '',
+                'nameTranslations' => $l->getTranslations('name'),
+                'quantity' => (int) $l->quantity,
+                'price' => (float) ($l->new_price ?? 0),
+                'total' => (float) ($l->line_total ?? 0),
+                'image' => $l->image,
             ])->values(),
         ];
     }

@@ -350,7 +350,7 @@ class User extends Authenticatable implements HasMedia
     public function merchantStores()
     {
         return $this->belongsToMany(\App\Models\Store::class, 'store_user')
-            ->withPivot(['role', 'status'])
+            ->withPivot(['role', 'status', 'permissions'])
             ->withTimestamps();
     }
 

@@ -30,7 +30,7 @@ class AdminStoreListController extends BaseController
         $search = $filters['search'];
 
         $stores = Store::query()
-            ->with('categories:id,name')
+            ->with(['categories:id,name', 'merchantUsers:id,name,email'])
             ->withCount(['branches', 'products'])
             ->tap(fn ($q) => $this->applyCreatorScope($q))
             ->tap(fn ($q) => $this->applyFilters($q, $filters))
@@ -46,6 +46,13 @@ class AdminStoreListController extends BaseController
                 'supports_shipping' => (bool) $store->supports_shipping,
                 'branches_count' => $store->branches_count,
                 'products_count' => $store->products_count,
+                'team' => $store->merchantUsers->map(fn ($u) => [
+                    'user_id' => $u->id,
+                    'name' => $u->name ?: $u->email,
+                    'email' => $u->email,
+                    'role' => $u->pivot->role,
+                    'status' => $u->pivot->status,
+                ])->sortBy(fn ($m) => $m['role'] === 'super_admin' ? 0 : 1)->values(),
                 'created_at' => $store->created_at?->format('Y-m-d'),
             ]);
 
@@ -63,6 +70,8 @@ class AdminStoreListController extends BaseController
                 'cities' => \App\Models\City::query()->orderBy('id')->get()->map(fn ($c) => ['id' => $c->id, 'governorate_id' => $c->governorate_id, 'name' => $c->getTranslations('name')])->values(),
                 'columns' => collect(\App\Support\StoreSpreadsheet::storeColumns())->map(fn ($d, $k) => ['key' => $k, 'label' => $d['label']])->values(),
             ],
+            // Team routes need `manage stores` itself; ask the Gate so the super admin passes.
+            'canManageStaff' => (bool) $request->user()?->can('manage stores'),
             'canManage' => $request->user()?->hasAnyPermission([
                 UserPermissionEnum::MANAGE_STORES,
                 UserPermissionEnum::MANAGE_OWN_STORES,
@@ -97,6 +106,8 @@ class AdminStoreListController extends BaseController
             'sales_id' => $id('sales_id'),
             'sales_presence' => $in('sales_presence', self::PRESENCE),
             'managers_presence' => $in('managers_presence', self::PRESENCE),
+            'team_presence' => $in('team_presence', self::PRESENCE),
+            'super_admin_presence' => $in('super_admin_presence', self::PRESENCE),
             'governorate_id' => $branch($id('governorate_id')),
             'city_id' => $branch($id('city_id')),
             // online = online_only; physical = has (or should have) branches; physical_online = physical that ALSO ships; physical_only = physical that does not ship.
@@ -158,6 +169,10 @@ class AdminStoreListController extends BaseController
             ->when($f['sales_presence'] === 'without', fn ($q) => $q->whereNull('sales_id'))
             ->when($f['managers_presence'] === 'with', fn ($q) => $q->whereHas('managers'))
             ->when($f['managers_presence'] === 'without', fn ($q) => $q->whereDoesntHave('managers'))
+            ->when($f['team_presence'] === 'with', fn ($q) => $q->whereHas('merchantUsers'))
+            ->when($f['team_presence'] === 'without', fn ($q) => $q->whereDoesntHave('merchantUsers'))
+            ->when($f['super_admin_presence'] === 'with', fn ($q) => $q->whereHas('merchantUsers', fn ($u) => $u->where('store_user.role', 'super_admin')->where('store_user.status', 'active')))
+            ->when($f['super_admin_presence'] === 'without', fn ($q) => $q->whereDoesntHave('merchantUsers', fn ($u) => $u->where('store_user.role', 'super_admin')->where('store_user.status', 'active')))
             ->when($f['governorate_id'] !== '', fn ($q) => $q->whereHas('branches', fn ($b) => $b->where('governorate_id', (int) $f['governorate_id'])))
             ->when($f['city_id'] !== '', fn ($q) => $q->whereHas('branches', fn ($b) => $b->where('city_id', (int) $f['city_id'])))
             ->when($f['store_type'] === 'online', fn ($q) => $q->where('online_only', true))

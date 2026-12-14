@@ -184,6 +184,12 @@ class Order extends Model implements HasMedia
         return $this->hasMany(OrderShipment::class)->orderBy('id');
     }
 
+    /** One row per store that fulfils part of this order, each with its own statuses. */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(OrderPart::class)->orderBy('id');
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(OrderProduct::class)->orderBy('id');
@@ -240,6 +246,11 @@ class Order extends Model implements HasMedia
         static::restored(fn (Order $order) => \App\Support\PromoCodes::syncOrder($order));
 
         static::updated(function (Order $order): void {
+            // A whole-order change from outside (admin, Paymob, refund) is copied onto the parts; our own recompute is not echoed back.
+            if (! \App\Support\OrderParts::isWritingOrder() && $order->wasChanged(['order_status', 'delivery_status', 'payment_status'])) {
+                \App\Support\OrderParts::cascade($order);
+            }
+
             $cancelled = $order->wasChanged('payment_status') && $order->payment_status === \App\Enums\Order\PaymentStatusEnum::CANCELED;
             $failed = $order->wasChanged('order_status') && $order->order_status === \App\Enums\Order\OrderStatusEnum::FAILED;
 

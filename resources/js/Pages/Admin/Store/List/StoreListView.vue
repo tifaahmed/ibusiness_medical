@@ -62,6 +62,7 @@
                   <th class="h-10 px-3 text-left align-middle font-medium">Logo</th>
                   <th class="h-10 px-3 text-left align-middle font-medium">Title</th>
                   <th class="h-10 px-3 text-left align-middle font-medium">Categories</th>
+                  <th class="h-10 px-3 text-left align-middle font-medium">Linked members</th>
                   <th class="h-10 px-3 text-center align-middle font-medium">Branches</th>
                   <th class="h-10 px-3 text-center align-middle font-medium">Products</th>
                   <th class="h-10 px-3 text-left align-middle font-medium">Created</th>
@@ -89,12 +90,27 @@
                     </div>
                     <span v-else class="text-xs text-muted-foreground">—</span>
                   </td>
+                  <td class="p-3 align-middle" data-testid="store-team">
+                    <div v-if="store.team?.length" class="space-y-1">
+                      <div v-for="m in store.team.slice(0, 3)" :key="m.user_id" class="flex items-center gap-1.5 text-xs">
+                        <span class="chip" :class="m.role === 'super_admin' ? 'chip-accent' : m.role === 'staff' ? 'chip-neutral' : 'chip-info'">{{ roleLabel(m.role) }}</span>
+                        <span class="truncate max-w-[10rem]" :class="m.status !== 'active' ? 'line-through text-muted-foreground' : ''" :title="m.email">{{ m.name }}</span>
+                      </div>
+                      <Link :href="route('admin.store.show', store.id)" class="text-xs text-primary hover:underline">
+                        {{ store.team.length > 3 ? `+${store.team.length - 3} · ` : '' }}{{ store.team.length }} {{ store.team.length === 1 ? 'member' : 'members' }}
+                      </Link>
+                    </div>
+                    <Link v-else :href="route('admin.store.show', store.id) + '?tab=add'" class="chip chip-warning">No members — add</Link>
+                    <Link v-if="canManageStaff && store.team?.length" :href="route('admin.store.show', store.id) + '?tab=add'" data-testid="store-add-person" class="mt-1 inline-flex h-6 items-center rounded-md border border-border px-2 text-xs hover:bg-muted">+ Add person</Link>
+                    <span v-if="store.team?.length && !store.team.some((m) => m.role === 'super_admin' && m.status === 'active')" class="chip chip-warning mt-1">No super admin</span>
+                  </td>
                   <td class="p-3 align-middle text-center"><span v-if="store.online_only && !store.branches_count" class="text-xs text-muted-foreground">—</span><span v-else>{{ store.branches_count }}</span></td>
                   <td class="p-3 align-middle text-center">{{ store.products_count }}</td>
                   <td class="p-3 align-middle">{{ store.created_at }}</td>
                   <td class="p-3 align-middle text-center">
                     <div class="flex items-center justify-center gap-1.5">
                       <Link :href="route('admin.store.show', store.id)" class="h-7 px-2 inline-flex items-center rounded-md border border-border text-xs hover:bg-muted">View</Link>
+                      <Link :href="route('admin.store.show', store.id) + '?tab=team'" data-testid="store-open-team" class="h-7 px-2 inline-flex items-center rounded-md border border-border text-xs hover:bg-muted">Team<span class="chip chip-neutral ms-1.5" data-testid="store-team-count">{{ store.team?.length || 0 }}</span></Link>
                       <Link v-if="canManage" :href="route('admin.store.edit', store.id)" class="h-7 px-2 inline-flex items-center rounded-md border border-border text-xs hover:bg-muted">Edit</Link>
                       <button v-if="canManage" @click="destroyStore(store)" class="h-7 px-2 inline-flex items-center rounded-md border border-destructive/40 text-destructive text-xs hover:bg-destructive/10">Delete</button>
                     </div>
@@ -128,11 +144,13 @@ const props = defineProps({
   filters: { type: Object, default: () => ({ search: '' }) },
   filterOptions: { type: Object, default: () => ({ tags: [], creators: [] }) },
   canManage: { type: Boolean, default: false },
+  canManageStaff: { type: Boolean, default: false },
   exportOptions: { type: Object, default: () => ({ categories: [], sales: [], governorates: [], cities: [], columns: [] }) },
 });
 
 const page = usePage();
 const T = (k, d) => page.props.translations?.admin?.store_filters?.[k] || d;
+const roleLabel = (r) => ({ super_admin: 'Super admin', owner: 'Owner', manager: 'Manager', staff: 'Staff' }[r] || r);
 const search = computed(() => props.filters.search || '');
 
 const getTranslatedName = (title) => {

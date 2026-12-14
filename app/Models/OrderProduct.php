@@ -59,6 +59,21 @@ class OrderProduct extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Any path that writes lines (website, app, admin edit) keeps the per-store parts in step.
+        $sync = function (OrderProduct $line): void {
+            if ($line->store_id !== null || $line->wasChanged('store_id') || $line->getOriginal('store_id') !== null) {
+                $order = Order::query()->find($line->order_id);
+                if ($order) {
+                    \App\Support\OrderParts::sync($order);
+                }
+            }
+        };
+        static::saved($sync);
+        static::deleted($sync);
+    }
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);

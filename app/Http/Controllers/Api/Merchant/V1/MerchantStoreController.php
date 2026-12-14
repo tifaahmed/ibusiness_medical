@@ -22,6 +22,7 @@ class MerchantStoreController extends Controller
                     'slug' => $store->slug,
                     'logo' => $store->getFirstMediaUrl('logo') ?: null,
                     'role' => $store->pivot->role ?? null,
+                    'permissions' => \App\Support\MerchantPermissions::resolve($store->pivot->role ?? null, $store->pivot->permissions ?? null),
                 ];
             })->values(),
         ]);

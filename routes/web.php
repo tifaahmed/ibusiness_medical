@@ -1046,6 +1046,14 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::get('/admin/product/{product}', AdminProductShowController::class)->name('admin.product.show');
     });
 
+    // ---- Store team (people linked to a store + merchant-portal permissions): full stores permission only ----
+    Route::middleware('permission:manage stores')->group(function () {
+        $staff = \App\Http\Controllers\Admin\Store\Staff\AdminStoreStaffController::class;
+        Route::post('/admin/store/{store}/staff', [$staff, 'store'])->middleware('throttle:30,1,admin.store.staff.write')->whereNumber('store')->name('admin.store.staff.store');
+        Route::put('/admin/store/{store}/staff/{user}', [$staff, 'update'])->middleware('throttle:30,1,admin.store.staff.write')->whereNumber(['store', 'user'])->name('admin.store.staff.update');
+        Route::delete('/admin/store/{store}/staff/{user}', [$staff, 'destroy'])->middleware('throttle:30,1,admin.store.staff.write')->whereNumber(['store', 'user'])->name('admin.store.staff.destroy');
+    });
+
     // ---- Store (manage stores OR own): the shop a product is catalogued under,
     // with its own branches (address, GPS, phones) ----
     Route::middleware('permission:manage stores|manage own stores')->group(function () {

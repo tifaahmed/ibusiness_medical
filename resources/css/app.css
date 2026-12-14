@@ -1427,3 +1427,6 @@ textarea {
 .Vue-Toastification__close-button {
     @apply text-white opacity-70 hover:opacity-100;
 }
+
+/* The password eye is ours: hide the browser's own reveal icon so two eyes never stack (owner eye rule). */
+input::-ms-reveal, input::-ms-clear { display: none; }

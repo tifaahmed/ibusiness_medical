@@ -55,6 +55,7 @@ class Product extends Model implements HasMedia
         'old_price',
         'new_price',
         'cost_price',
+        'stock_quantity',
         'profit_price',
         'product_type_id',
         'store_id',

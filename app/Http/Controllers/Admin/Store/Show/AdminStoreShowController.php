@@ -15,7 +15,11 @@ class AdminStoreShowController extends BaseController
         $store->load(['branches.governorate', 'branches.city', 'galleries', 'creator:id,name,email', 'categories:id,name', 'managers', 'sales'])
             ->loadCount('products');
 
+        $canManageStaff = (bool) request()->user()?->can('manage stores');
+
         return Inertia::render('Admin/Store/Show', [
+            'canManageStaff' => $canManageStaff,
+            'merchantPermissions' => collect(\App\Support\MerchantPermissions::ALL)->map(fn ($l, $k) => ['key' => $k, 'ar' => $l[0], 'en' => $l[1]])->values(),
             'store' => [
                 'id' => $store->id,
                 'title' => $store->getTranslations('title'),
@@ -40,6 +44,8 @@ class AdminStoreShowController extends BaseController
                     'phones' => $m->phones ?? [],
                 ])->values(),
                 'contract' => $store->contract,
+                'staff' => $canManageStaff ? \App\Http\Controllers\Admin\Store\Staff\AdminStoreStaffController::payload($store) : [],
+                'staff_log' => $canManageStaff ? \App\Http\Controllers\Admin\Store\Staff\AdminStoreStaffController::logPayload($store) : [],
                 'logo' => $store->logo,
                 'header' => $store->header,
                 'gallery' => $store->gallery,

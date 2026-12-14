@@ -169,6 +169,36 @@ class OrderResource extends JsonResource
             ])->values()->all() : [],
             'invoice_all_url' => route('invoice.show', ['orderCode' => $this->order_code]),
 
+            /* The order split by store: each store's own part, with its own statuses and small details. `order_status` is the
+               administration's approval of that part (pending → success, or failed). Empty on orders with no store lines. */
+            'parts' => $this->parts->where('items_count', '>', 0)->map(function (\App\Models\OrderPart $p) {
+                $state = fn (string $value, string $enum) => ['value' => $value, 'label' => $enum::tryFrom($value)?->label() ?? $value];
+                $shipment = $this->shipments->first(fn ($s) => in_array($p->store_id, (array) $s->store_ids, true));
+
+                return [
+                    'store_id' => $p->store_id,
+                    'store_name' => $p->storeLabel(),
+                    'items_count' => (int) $p->items_count,
+                    'subtotal' => (float) $p->subtotal,
+                    'delivery_price' => $shipment ? (float) $shipment->delivery_price : null,
+                    'order_status' => $state($p->order_status, \App\Enums\Order\OrderStatusEnum::class),
+                    'delivery_status' => $state($p->delivery_status, \App\Enums\Order\DeliveryStatusEnum::class),
+                    'payment_status' => $state($p->payment_status, PaymentStatusEnum::class),
+                    'courier' => $p->courier,
+                    'tracking_number' => $p->tracking_number,
+                    'shipped_at' => $p->shipped_at?->toAtomString(),
+                    'items' => $this->products->where('store_id', $p->store_id)->map(fn (OrderProduct $line) => [
+                        'id' => $line->id,
+                        'slug' => $line->slug,
+                        'name' => $line->name,
+                        'image' => $line->image,
+                        'quantity' => $line->quantity,
+                        'new_price' => $line->new_price === null ? null : (float) $line->new_price,
+                        'line_total' => (float) $line->line_total,
+                    ])->values()->all(),
+                ];
+            })->values()->all(),
+
             'items' => $this->products->map(fn (OrderProduct $line) => [
                 'id' => $line->id,
                 'slug' => $line->slug,

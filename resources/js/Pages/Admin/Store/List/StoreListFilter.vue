@@ -95,6 +95,8 @@ const presenceFilters = computed(() => [
   pr('tags_presence', L('tags', 'Tags'), L('has_tags', 'Has tags'), L('no_tags', 'No tags')),
   pr('sales_presence', L('sales', 'Sales rep'), L('has_sales', 'Has a rep'), L('no_sales', 'No rep')),
   pr('managers_presence', L('managers', 'Contact managers'), L('has_managers', 'Has managers'), L('no_managers', 'No managers')),
+  pr('team_presence', L('team', 'Linked members'), L('has_team', 'Has linked members'), L('no_team', 'No linked members')),
+  pr('super_admin_presence', L('super_admin', 'Store super admin'), L('has_super_admin', 'Has a super admin'), L('no_super_admin', 'No super admin')),
   pr('products_presence', L('products', 'Products'), L('has_products', 'Has products'), L('no_products', 'No products')),
   yn('supports_shipping', L('supports_shipping', 'Supports shipping')),
   yn('ships_everywhere', L('ships_everywhere', 'Ships everywhere')),

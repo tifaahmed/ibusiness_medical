@@ -157,7 +157,7 @@ class Store extends Model implements HasMedia
     public function merchantUsers()
     {
         return $this->belongsToMany(User::class, 'store_user')
-            ->withPivot(['role', 'status'])
+            ->withPivot(['role', 'status', 'permissions'])
             ->withTimestamps();
     }
 

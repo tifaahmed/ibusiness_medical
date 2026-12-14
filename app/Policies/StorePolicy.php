@@ -16,7 +16,7 @@ class StorePolicy
     {
         return $user->activeMerchantStores()
             ->whereKey($store->id)
-            ->wherePivotIn('role', ['owner', 'manager'])
+            ->wherePivotIn('role', ['super_admin', 'owner', 'manager'])
             ->exists();
     }
 }

@@ -102,7 +102,7 @@ class OrderController extends Controller
             /* `source=physical_card` lists only plastic-card orders; `kind=products` leaves them (and relative fees) out of the shop list. */
             ->when($request->query('source'), fn ($q, $source) => $q->where('source', (string) $source))
             ->when($request->query('kind') === 'products', fn ($q) => $q->where(fn ($w) => $w->whereNull('source')->orWhereNotIn('source', [\App\Support\PhysicalCard::SOURCE, \App\Support\RelativeFee::SOURCE])))
-            ->with('products', 'shipments')
+            ->with('products', 'shipments', 'parts')
             ->latest('id')
             ->paginate((int) $request->integer('per_page', 20));
 
@@ -194,7 +194,7 @@ class OrderController extends Controller
         $order = Order::query()
             ->where('user_id', $member->id)
             ->where('order_code', $orderCode)
-            ->with('products', 'shipments', 'statusLogs')
+            ->with('products', 'shipments', 'parts', 'statusLogs')
             ->first();
 
         if (! $order instanceof Order) {

@@ -56,6 +56,10 @@ class BulkUpdateOrderStatusAction
                     'updated_at' => now(),
                 ]);
 
+            foreach ($moving as $order) {
+                \App\Support\OrderParts::cascadeFields($order->id, ['order_status' => $status->value]);
+            }
+
             $adminId = Auth::id();
 
             foreach ($moving as $order) {

@@ -19,6 +19,8 @@
           </div>
         </div>
 
+        <StoreStaffPanel class="w-full" :store-id="store.id" :staff="store.staff || []" :log="store.staff_log || []" :merchant-permissions="merchantPermissions" :can-manage="canManageStaff" />
+
         <div v-if="store.header" class="rounded-xl overflow-hidden border border-border">
           <img :src="store.header" class="w-full h-48 sm:h-64 object-cover" />
         </div>
@@ -121,6 +123,7 @@
               </a>
             </div>
 
+
             <div data-slot="card" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm p-4 space-y-3">
               <h3 class="text-sm font-semibold">Branches</h3>
               <p v-if="store.online_only" class="text-sm text-muted-foreground">Online store only — no physical branches.</p>
@@ -159,9 +162,12 @@
 import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import StoreStaffPanel from './_components/StoreStaffPanel.vue';
 
 defineProps({
   store: { type: Object, required: true },
+  canManageStaff: { type: Boolean, default: false },
+  merchantPermissions: { type: Array, default: () => [] },
 });
 
 const lightboxItem = ref(null);

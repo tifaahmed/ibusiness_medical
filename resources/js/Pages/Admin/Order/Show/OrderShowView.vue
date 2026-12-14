@@ -517,6 +517,31 @@
           </div>
         </div>
 
+        <!-- Store parts: each store moves only its own part; the order's overall statuses follow the parts. -->
+        <div v-if="parts.length" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm" data-testid="order-parts">
+          <div class="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-golden-yellow"><path d="M2 3h20l-2 8H4L2 3Z"></path><path d="M4 11v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9"></path><path d="M9 21v-6h6v6"></path></svg>
+              <h2 class="text-lg font-semibold">Store parts</h2>
+              <span class="chip chip-info">{{ parts.length }}</span>
+            </div>
+            <p class="text-xs text-muted-foreground">Each store changes only its own part. The order's overall status follows its parts; changing the whole order here changes every part that was not rejected.</p>
+          </div>
+          <div class="divide-y divide-border">
+            <div v-for="p in parts" :key="p.id" class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+              <div class="min-w-0">
+                <Link :href="route('admin.store.show', p.store_id)" class="font-medium hover:underline">{{ p.name || ('Store #' + p.store_id) }}</Link>
+                <div class="text-xs text-muted-foreground">{{ p.items_count }} items · {{ formatPrice(p.subtotal) }}<span v-if="p.tracking_number"> · {{ p.courier }} {{ p.tracking_number }}</span><span v-if="p.cancel_reason"> · {{ p.cancel_reason }}</span></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="chip" :class="{ pending: 'chip-warning', success: 'chip-positive', failed: 'chip-negative' }[p.order_status] || 'chip-neutral'">Order: {{ p.order_status }}</span>
+                <span class="chip" :class="{ pending: 'chip-warning', processing: 'chip-info', 'on-delivery': 'chip-info', completed: 'chip-positive' }[p.delivery_status] || 'chip-neutral'">Delivery: {{ p.delivery_status }}</span>
+                <span class="chip" :class="{ pending: 'chip-warning', accepted: 'chip-positive', rejected: 'chip-negative', canceled: 'chip-negative', refunded: 'chip-info' }[p.payment_status] || 'chip-neutral'">Payment: {{ p.payment_status }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Lines -->
         <div class="bg-card text-card-foreground rounded-xl border border-border shadow-sm">
           <div class="p-3 border-b border-border flex items-center justify-between gap-2">
@@ -738,6 +763,7 @@ const props = defineProps({
     required: true,
   },
   shipments: { type: Array, default: () => [] },
+  parts: { type: Array, default: () => [] },
   invoiceAllUrl: { type: String, default: '' },
   absConfigured: {
     type: Boolean,
