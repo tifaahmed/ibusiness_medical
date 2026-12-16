@@ -156,6 +156,43 @@ class MerchantOrderController extends Controller
         ], 'merchant_shipped');
     }
 
+    /**
+     * The store asks for a courier to collect ITS parcel from its warehouse. It books nothing: the administration is
+     * told and confirms the shipment (destination and cash) in ABS; the store then sees the waybill here.
+     */
+    public function requestCourier(Request $request, Store $store, Order $order): JsonResponse
+    {
+        $part = $this->part($store, $order);
+
+        if (filled($part->abs_awb)) {
+            throw ValidationException::withMessages(['courier' => 'A courier is already booked for this part (waybill '.$part->abs_awb.').']);
+        }
+        if ($part->order_status !== OrderStatusEnum::SUCCESS->value) {
+            throw ValidationException::withMessages(['courier' => $part->order_status === OrderStatusEnum::FAILED->value ? 'This part was rejected.' : 'Accept this part of the order first.']);
+        }
+        if (blank($store->abs_location_id)) {
+            throw ValidationException::withMessages(['courier' => 'Your store has no warehouse on file yet, so delivery is not available. Contact the administration.']);
+        }
+        if ($part->courier_requested_at) {
+            return response()->json(['data' => $this->detail($part)]);
+        }
+
+        try {
+            DB::transaction(function () use ($part, $order, $store, $request) {
+                $part->update(['courier_requested_at' => now()]);
+                OrderLog::record($order->id, Auth::id(), OrderLog::ACTION_UPDATED, ['courier_requested_at' => null], [
+                    'courier_requested_at' => now()->toDateTimeString(), 'store_id' => $store->id, 'part' => true, 'action' => 'merchant_courier_requested',
+                ], $request);
+            });
+            \App\Models\AdminNotification::forCourierRequested($order, $part);
+        } catch (\Throwable $e) {
+            Log::error('merchant.courier_request_failed', ['order_id' => $order->id, 'store_id' => $store->id, 'error' => $e->getMessage()]);
+            throw $e;
+        }
+
+        return response()->json(['data' => $this->detail($part->fresh(['order']))]);
+    }
+
     public function updateStatus(Request $request, Store $store, Order $order): JsonResponse
     {
         $data = $request->validate([
@@ -243,6 +280,8 @@ class MerchantOrderController extends Controller
             'deliveryStatus' => $p->delivery_status,
             'status' => $p->order_status,
             'hidden' => $p->hidden_at !== null,
+            'courierRequestedAt' => optional($p->courier_requested_at)->toISOString(),
+            'absAwb' => $p->abs_awb,
             'color' => $p->row_color,
             'paymentType' => $o->payment_type?->value ?? $o->payment_type,
             'sharedWithOthers' => OrderPart::query()->where('order_id', $o->id)->where('store_id', '!=', $p->store_id)->where('items_count', '>', 0)->exists(),
@@ -262,6 +301,8 @@ class MerchantOrderController extends Controller
             'courier' => $p->courier,
             'trackingNumber' => $p->tracking_number,
             'shippedAt' => optional($p->shipped_at)->toISOString(),
+            // Where the courier collects this store's parcel (read-only for the store).
+            'pickupAddress' => $p->store?->abs_location_label,
             'cancelReason' => $p->cancel_reason,
             'canChangePayment' => ($o->payment_type?->value ?? $o->payment_type) !== 'paymob',
             'items' => $p->lineItems()->map(fn ($l) => [

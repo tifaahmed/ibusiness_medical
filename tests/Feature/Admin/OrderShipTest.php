@@ -8,6 +8,8 @@ use App\Enums\Order\PaymentTypeEnum;
 use App\Enums\User\UserRoleEnum;
 use App\Models\Order;
 use App\Models\OrderLog;
+use App\Models\Store;
+use App\Support\OrderParts;
 use App\Models\User;
 use App\Services\Abs\AbsAddressMatcher;
 use App\Services\Abs\AbsShipmentPayload;
@@ -85,8 +87,12 @@ class OrderShipTest extends TestCase
             'source' => Order::SOURCE_STOREFRONT,
         ], $overrides));
 
+        $store = Store::firstOrCreate(['slug' => 'ship-test'], ['title' => ['ar' => 'متجر', 'en' => 'Store'], 'abs_location_id' => 7]);
+
         $order->products()->create([
             'product_id' => null,
+            'store_id' => $store->id,
+            'store_name' => $store->getTranslations('title'),
             'name' => ['ar' => 'جهاز قياس الضغط', 'en' => 'Blood pressure monitor'],
             'slug' => 'bp-monitor',
             'quantity' => 2,
@@ -96,6 +102,8 @@ class OrderShipTest extends TestCase
             'cost_price' => 150.00,
             'profit_price' => 75.00,
         ]);
+
+        OrderParts::sync($order);
 
         return $order->refresh();
     }

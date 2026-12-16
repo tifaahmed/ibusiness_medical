@@ -4,6 +4,7 @@ namespace App\Services\Abs;
 
 use App\Enums\Order\PaymentTypeEnum;
 use App\Models\Order;
+use App\Models\OrderPart;
 use App\Models\OrderProduct;
 
 /**
@@ -38,12 +39,17 @@ class AbsShipmentPayload
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
-    public function build(Order $order, array $overrides = []): array
+    public function build(Order $order, array $overrides = [], ?OrderPart $part = null): array
     {
+        /* An order that spans several stores is booked one parcel per store: that parcel holds only the store's own
+           lines, is worth only the store's part, and is collected from the store's own warehouse. */
+        $slice = $this->isSlice($order, $part) ? $part : null;
+        $lines = $slice ? $slice->lineItems() : $order->products;
+
         $shipment = array_filter([
             /* Our order code, so a parcel in their portal can be traced back
                to an order in ours without a lookup table. */
-            'ref' => $order->order_code,
+            'ref' => $slice ? $order->order_code.'-'.$slice->store_id : $order->order_code,
             'packageType' => 'PARCEL',
 
             'consigneeName' => $order->customer_full_name,
@@ -66,9 +72,9 @@ class AbsShipmentPayload
              */
             'addressText' => $order->customer_address,
 
-            'contents' => $overrides['contents'] ?? $this->contents($order),
-            'noOfPcs' => $this->pieces($order),
-            'itemValue' => $this->money($order->total_amount),
+            'contents' => $overrides['contents'] ?? $this->contents($lines),
+            'noOfPcs' => $this->pieces($lines),
+            'itemValue' => $this->money($slice ? $slice->subtotal : $order->total_amount),
             'specialInstructions' => $overrides['special_instructions'] ?? null,
 
             'productId' => $this->intOrNull(config('services.abs.product_id')),
@@ -82,7 +88,7 @@ class AbsShipmentPayload
          */
         $shipment['cash'] = array_key_exists('cash', $overrides)
             ? $this->money($overrides['cash'])
-            : $this->codAmount($order);
+            : ($slice ? $this->partCodAmount($order, $slice) : $this->codAmount($order));
 
         return array_filter([
             'shipment' => $shipment,
@@ -93,8 +99,60 @@ class AbsShipmentPayload
              * the shipment and it starts AWAITING_PICKUP; without it the
              * shipment starts NEW and somebody arranges collection by hand.
              */
-            'locationId' => $this->intOrNull(config('services.abs.location_id')),
+            'locationId' => $this->locationFor($part),
         ], fn ($value) => $value !== null);
+    }
+
+    /** Whether the order is split over several stores, so a part is a slice of it rather than all of it. */
+    public function isSlice(Order $order, ?OrderPart $part): bool
+    {
+        return $part !== null
+            && $order->parts()->where('items_count', '>', 0)->count() > 1;
+    }
+
+    /**
+     * Where the courier collects: the store's own ABS warehouse, and nothing else. A store without one is not
+     * delivered for (owner rule 2026-12-16): there is no shared fallback location.
+     */
+    public function locationFor(?OrderPart $part): ?int
+    {
+        return $this->intOrNull($part?->store?->abs_location_id);
+    }
+
+    /**
+     * One store's share of what the courier collects on a multi-store order.
+     *
+     * The outstanding cash is split in proportion to what each parcel is worth
+     * (its goods plus its own delivery charge), so the parcels together collect
+     * exactly what the order is owed. The admin sees the figure and can change
+     * it before confirming.
+     */
+    public function partCodAmount(Order $order, OrderPart $part): float
+    {
+        $outstanding = $this->codAmount($order);
+
+        if ($outstanding <= 0) {
+            return 0.0;
+        }
+
+        $weights = [];
+        $parts = $order->parts()->where('items_count', '>', 0)->get();
+        foreach ($parts as $p) {
+            $weights[$p->id] = (float) $p->subtotal + $this->deliveryOf($order, (int) $p->store_id);
+        }
+
+        $total = array_sum($weights);
+        $share = $total > 0 ? ($weights[$part->id] ?? 0) / $total : 1 / max(1, count($weights));
+
+        return $this->money($outstanding * $share);
+    }
+
+    /** What this order's parcel for one store was charged to deliver (0 when the order has no archived parcel for it). */
+    private function deliveryOf(Order $order, int $storeId): float
+    {
+        $shipment = $order->shipments->first(fn ($s) => (int) $s->store_id === $storeId || in_array($storeId, (array) $s->store_ids, true));
+
+        return $shipment ? (float) $shipment->delivery_price : 0.0;
     }
 
     /**
@@ -162,9 +220,9 @@ class AbsShipmentPayload
      * renamed or deleted since the sale must not change what the parcel of
      * that sale is described as. Arabic first — the manifest is read in Egypt.
      */
-    private function contents(Order $order): ?string
+    private function contents(iterable $lines): ?string
     {
-        $names = $order->products
+        $names = collect($lines)
             ->map(function (OrderProduct $line) {
                 $translations = $line->getTranslations('name');
 
@@ -177,9 +235,9 @@ class AbsShipmentPayload
         return $names->isEmpty() ? null : $names->implode('، ');
     }
 
-    private function pieces(Order $order): int
+    private function pieces(iterable $lines): int
     {
-        return max(1, (int) $order->products->sum('quantity'));
+        return max(1, (int) collect($lines)->sum('quantity'));
     }
 
     private function money(mixed $value): float

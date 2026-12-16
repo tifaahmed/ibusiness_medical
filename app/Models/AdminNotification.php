@@ -33,6 +33,25 @@ class AdminNotification extends Model
         }
     }
 
+    /** A store asked for a courier for its part of an order: the admin books the ABS shipment. Never throws. */
+    public static function forCourierRequested(Order $order, OrderPart $part): void
+    {
+        try {
+            $store = $part->storeLabel('ar') ?: $part->storeLabel('en');
+            $storeEn = $part->storeLabel('en') ?: $store;
+
+            static::query()->create([
+                'type' => 'courier_requested',
+                'title' => ['ar' => "متجر {$store} طلب مندوب للطلب {$order->order_code}", 'en' => "{$storeEn} asked for a courier for order {$order->order_code}"],
+                'body' => ['ar' => 'اضغط لتأكيد الشحن مع ABS', 'en' => 'Open to confirm the ABS shipment'],
+                'url' => route('admin.order.ship.page', ['order' => $order->order_code, 'store_id' => $part->store_id], false),
+                'data' => ['order_code' => $order->order_code, 'order_id' => $order->id, 'store_id' => $part->store_id],
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Admin notification for a courier request could not be written.', ['order_id' => $order->id, 'message' => $e->getMessage()]);
+        }
+    }
+
     /** A new order, wherever it came from. Never throws: a failed bell must not cost the buyer their order. */
     public static function forOrder(Order $order): void
     {

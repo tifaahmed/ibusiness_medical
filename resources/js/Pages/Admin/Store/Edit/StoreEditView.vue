@@ -108,6 +108,8 @@ const form = useForm({
   ships_everywhere: props.store.ships_everywhere ?? true,
   shipping_governorate_ids: [...(props.store.shipping_governorate_ids || [])],
   shipping_group_id: props.store.shipping_group_id ?? '',
+  abs_location_id: props.store.abs_location_id ?? '',
+  abs_location_label: props.store.abs_location_label ?? '',
   new_shipping_group_name: '',
   group_price: props.store.group_price ?? '',
   group_free_threshold: props.store.group_free_threshold ?? '',

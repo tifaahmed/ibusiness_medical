@@ -161,6 +161,9 @@
       </div>
     </div>
 
+    </div>
+
+    <div v-show="activeTab === 'shipping'" class="space-y-4" data-testid="store-panel-shipping">
     <div data-slot="card" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm p-4 space-y-3">
       <h3 class="flex items-center gap-2 text-sm font-semibold">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path><path d="M15 18H9"></path><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path><circle cx="17" cy="18" r="2"></circle><circle cx="7" cy="18" r="2"></circle></svg>
@@ -249,6 +252,69 @@
       </div>
     </div>
 
+    <!-- The store's own warehouse in ABS: where the courier collects this store's parcels. Admin-only; the store sees it read-only. -->
+    </div>
+
+    <div v-show="activeTab === 'abs'" class="space-y-4" data-testid="store-panel-abs">
+    <div data-slot="card" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm p-4 space-y-3" data-testid="store-abs-location">
+      <h3 class="flex items-center gap-2 text-sm font-semibold">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V21H3z"></path><path d="M9 21v-7h6v7"></path></svg>
+        Warehouse in ABS (courier pickup)
+        <span :class="form.abs_location_id ? 'chip chip-positive' : 'chip chip-warning'" data-testid="store-abs-status">{{ form.abs_location_id ? 'Shipping active' : 'Shipping not active' }}</span>
+      </h3>
+      <p class="text-xs text-muted-foreground">
+        Add the store's warehouse with the button below (or in the ABS portal), then choose it here; its location ID is filled in by itself. Orders that include this store's products are collected from this address.
+        The store sees it in its own dashboard but cannot change it. No location ID = no delivery for this store.
+      </p>
+      <Link v-if="inertiaPage.props.store?.id" :href="route('admin.store.abs-warehouse.create', inertiaPage.props.store.id)" class="inline-flex h-9 items-center rounded-md border border-border px-3 text-sm font-semibold hover:bg-muted" data-testid="abs-add-warehouse">
+        + إضافة مخزن جديد في ABS
+      </Link>
+      <p v-else class="text-xs text-muted-foreground">احفظ المتجر الأول عشان تقدر تضيف له مخزن جديد من هنا.</p>
+      <div class="grid grid-cols-1 gap-3">
+        <div class="min-w-0 space-y-1">
+          <label class="text-sm font-medium" for="abs-location-pick">Choose from ABS</label>
+          <SearchableSelect
+            id="abs-location-pick"
+            :model-value="form.abs_location_id ? Number(form.abs_location_id) : null"
+            :options="absLocations.map(l => ({ value: l.id, label: l.label }))"
+            :disabled="absLoading"
+            :placeholder="absLoading ? 'Reading the ABS warehouses…' : 'Choose a warehouse…'"
+            @update:modelValue="pickAbsLocation"
+          />
+          <p v-if="absMessage" class="text-xs text-amber-600 dark:text-amber-400">{{ absMessage }}</p>
+          <p v-if="form.errors.abs_location_id" class="text-xs text-destructive">{{ form.errors.abs_location_id }}</p>
+        </div>
+      </div>
+      <!-- What ABS itself holds for the number typed, to compare before saving. -->
+      <div v-if="absMatch" class="panel-note rounded-md border border-border p-3 text-sm space-y-1" data-testid="abs-check-found">
+        <p><span class="chip chip-positive">Found in ABS</span> <strong>{{ absMatch.name }}</strong></p>
+        <p class="text-muted-foreground">Location ID: <span class="font-mono text-foreground" dir="ltr" data-testid="abs-location-id-view">{{ absMatch.id }}</span></p>
+        <p>{{ absMatch.address }}</p>
+        <p v-if="absMatch.contact" class="text-muted-foreground" dir="ltr">{{ absMatch.contact }}</p>
+        <p v-if="absOtherStores.length" class="text-amber-600 dark:text-amber-400" data-testid="abs-check-shared">
+          Also used by: {{ absOtherStores.map(s => s.name).join('، ') }}
+        </p>
+      </div>
+      <p v-else-if="form.abs_location_id && !absUnknown" class="text-sm text-muted-foreground" data-testid="abs-location-saved">
+        Location ID: <span class="font-mono" dir="ltr">{{ form.abs_location_id }}</span>
+      </p>
+      <p v-else-if="absUnknown" class="panel-danger rounded-md p-3 text-sm" data-testid="abs-check-missing">
+        ABS has no warehouse number {{ form.abs_location_id }}. Check it — the store cannot be saved with it.
+      </p>
+      <button type="button" class="text-xs underline text-muted-foreground" :disabled="absLoading" data-testid="abs-check-again" @click="loadAbsLocations">
+        {{ absLoading ? 'Checking with ABS…' : 'Check with ABS again' }}
+      </button>
+
+      <div v-if="form.abs_location_id" class="space-y-1">
+        <label class="text-sm font-medium" for="abs-location-label">Address shown to the store</label>
+        <input id="abs-location-label" v-model="form.abs_location_label" type="text" maxlength="500" class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm" />
+        <p v-if="form.errors.abs_location_label" class="text-xs text-destructive">{{ form.errors.abs_location_label }}</p>
+      </div>
+    </div>
+
+    </div>
+
+    <div v-show="activeTab === 'links'" class="space-y-4" data-testid="store-panel-links">
     <div data-slot="card" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm p-4 space-y-5">
       <h3 class="flex items-center gap-2 text-sm font-semibold">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
@@ -336,6 +402,9 @@
       </div>
     </div>
 
+    </div>
+
+    <div v-show="activeTab === 'media'" class="space-y-4" data-testid="store-panel-media">
     <div data-slot="card" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm p-4 space-y-4">
       <h3 class="text-sm font-semibold">Images</h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -375,6 +444,9 @@
       />
     </div>
 
+    </div>
+
+    <div v-show="activeTab === 'branches'" class="space-y-4" data-testid="store-panel-branches">
     <div data-slot="card" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm p-4 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold">Branches</h3>
@@ -784,7 +856,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import SearchableSelect from '@/Components/ui/SearchableSelect.vue';
 import axios from 'axios';
 import { useEditorImageUpload } from '@/composables/useEditorImageUpload';
 import { useNotification } from '@/composables/useNotification';
@@ -799,7 +872,7 @@ import { FormTranslatableQuillEditor } from '@/Components/form';
 import StoreBranchAreaSelect from './StoreBranchAreaSelect.vue';
 import FacilityBranchLocationMap from '@/Pages/Admin/FacilityBranch/Form/FacilityBranchLocationMap.vue';
 import Select from '@/Components/ui/Select.vue';
-import { usePage } from '@inertiajs/vue3';
+import { usePage, Link } from '@inertiajs/vue3';
 import TabBar from '@/Components/ui/TabBar.vue';
 import StoreTagDialog from './StoreTagDialog.vue';
 import StoreTagAiDialog from './StoreTagAiDialog.vue';
@@ -828,6 +901,7 @@ const props = defineProps({
   aiEnabled: { type: Boolean, default: false },
 });
 
+const inertiaPage = usePage();
 const locale = computed(() => usePage().props.locale === 'en' ? 'en' : 'ar');
 const otherLocale = computed(() => (locale.value === 'ar' ? 'en' : 'ar'));
 const nameIn = (name, loc) => (name && typeof name === 'object' ? name[loc] || '' : '');
@@ -861,17 +935,40 @@ const generateSeo = async () => {
   }
 };
 
-const activeTab = ref('general');
+/* The open tab lives in the URL (?tab=): the first one has no parameter and an unknown value falls back to it. */
+const tabKeys = ['general', 'shipping', 'abs', 'links', 'media', 'branches', 'contacts', 'seo'];
+const askedTab = new URLSearchParams(window.location.search).get('tab');
+const activeTab = ref(tabKeys.includes(askedTab) ? askedTab : 'general');
+watch(activeTab, (tab) => {
+  const url = new URL(window.location.href);
+  if (tab === 'general') url.searchParams.delete('tab'); else url.searchParams.set('tab', tab);
+  window.history.replaceState(window.history.state, '', url);
+});
 const seoFields = ['meta_title', 'meta_description', 'meta_keywords'];
 const isSeoKey = (k) => seoFields.some(f => k === f || k.startsWith(`${f}.`));
 const contactFields = ['sales_id', 'contracted_at', 'managers', 'contract', 'contract_delete'];
 const isContactKey = (k) => contactFields.some(f => k === f || k.startsWith(`${f}.`));
 const errorList = computed(() => Object.entries(props.form.errors || {}).map(([key, message]) => ({ key, message })));
+/* Which tab each field sits on, to mark the tabs holding errors; anything not listed is on «Details». */
+const tabOfKey = (key) => {
+  if (isSeoKey(key) || key.startsWith('seo_image')) return 'seo';
+  if (isContactKey(key)) return 'contacts';
+  const field = key.split('.')[0];
+  if (field.startsWith('abs_')) return 'abs';
+  if (/^(supports_shipping|ships_everywhere|shipping_|new_shipping_group_name|group_|free_shipping_threshold)/.test(field)) return 'shipping';
+  if (/^(websites|app_store_url|google_play_url|social_links|coupons)$/.test(field)) return 'links';
+  if (/^(logo|header|gallery)/.test(field)) return 'media';
+  if (field === 'branches') return 'branches';
+  return 'general';
+};
 const formTabs = computed(() => [
-  { key: 'general', label: 'Details', hasError: errorList.value.some(e => !isSeoKey(e.key) && !isContactKey(e.key)) },
-  { key: 'contacts', label: 'Sales & contract', hasError: errorList.value.some(e => isContactKey(e.key)) },
-  { key: 'seo', label: 'SEO', hasError: errorList.value.some(e => isSeoKey(e.key)) },
-]);
+  ['general', 'Details'], ['shipping', 'Shipping'], ['abs', 'ABS courier'], ['links', 'Links & coupons'],
+  ['media', 'Images'], ['branches', 'Branches'], ['contacts', 'Sales & contract'], ['seo', 'SEO'],
+].map(([key, label]) => ({ key, label, hasError: errorList.value.some(e => tabOfKey(e.key) === key) })));
+/* A rejected save opens the tab of the first wrong field, unless the open tab already has one. */
+watch(errorList, (errors) => {
+  if (errors.length && !errors.some(e => tabOfKey(e.key) === activeTab.value)) activeTab.value = tabOfKey(errors[0].key);
+});
 const counterClass = (value, max) => {
   const n = (value || '').length;
   return n > max ? 'text-destructive' : n >= max * 0.8 ? 'text-emerald-600' : 'text-muted-foreground';
@@ -913,6 +1010,34 @@ const restoreManager = async (m) => {
 const addManager = () => props.form.managers.push({ id: null, name: '', position: '', phones: [] });
 const removeManager = (index) => {
   if (window.confirm('Remove this contact?')) props.form.managers.splice(index, 1);
+};
+
+// The ABS warehouses, read once for the picker. A failure leaves the ID box usable by hand.
+const absLocations = ref([]);
+const absLoading = ref(false);
+const absMessage = ref('');
+const loadAbsLocations = async () => {
+  absLoading.value = true;
+  absMessage.value = '';
+  try {
+    const { data } = await axios.get(route('admin.abs.pickup-locations'));
+    absLocations.value = data.options || [];
+    if (data.configured === false) absMessage.value = 'ABS is not set up yet, so no warehouse can be chosen.';
+  } catch (e) {
+    absMessage.value = (e?.response?.data?.message || 'The ABS warehouse list could not be read') + ' — press «Check with ABS again» to retry.';
+  } finally {
+    absLoading.value = false;
+  }
+};
+onMounted(loadAbsLocations);
+const absMatch = computed(() => absLocations.value.find(l => l.id === Number(props.form.abs_location_id)) || null);
+/* Only say "not found" when the list was really read. */
+const absUnknown = computed(() => Boolean(props.form.abs_location_id) && !absLoading.value && absLocations.value.length > 0 && !absMatch.value);
+const absOtherStores = computed(() => (absMatch.value?.used_by || []).filter(s => s.id !== props.form.id && s.id !== inertiaPage.props.store?.id));
+const pickAbsLocation = (id) => {
+  const loc = absLocations.value.find(l => l.id === Number(id));
+  props.form.abs_location_id = loc ? loc.id : '';
+  props.form.abs_location_label = loc ? loc.label : '';
 };
 
 // Local copy so a tag created or renamed in the popup shows at once.

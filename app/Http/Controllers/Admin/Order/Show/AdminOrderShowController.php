@@ -47,6 +47,8 @@ class AdminOrderShowController extends BaseController
              * fail — the same way the AI helpers hide without a Gemini key.
              */
             'absConfigured' => AbsClient::isConfigured(),
+            /* More than one row = a parcel per store, shipped from its own screen. */
+            'shipParts' => $orderModel->absParts(),
             /* The order split by parcel (store / shared warehouse / one), each with a printable invoice; empty on older orders. */
             'shipments' => $orderModel->shipments()->get()->map(fn ($s) => [
                 'id' => $s->id,

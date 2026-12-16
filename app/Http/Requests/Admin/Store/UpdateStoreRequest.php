@@ -62,6 +62,12 @@ class UpdateStoreRequest extends FormRequest
             'offer_percent_to' => ['nullable', 'numeric', 'between:0,100'],
             'shipping_price' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'free_shipping_threshold' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'abs_location_id' => ['nullable', 'integer', 'min:1', new \App\Rules\AbsWarehouseExists(
+                $this->route('store') instanceof \App\Models\Store
+                    ? $this->route('store')->abs_location_id
+                    : \App\Models\Store::whereKey($this->route('store'))->value('abs_location_id')
+            )],
+            'abs_location_label' => ['nullable', 'string', 'max:500'],
             'shipping_group_id' => ['nullable', 'integer', 'exists:shipping_groups,id'],
             'new_shipping_group_name' => ['nullable', 'string', 'max:120'],
             'group_price' => ['nullable', 'numeric', 'min:0', 'max:100000'],

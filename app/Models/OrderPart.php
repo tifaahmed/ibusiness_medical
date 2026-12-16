@@ -10,7 +10,7 @@ class OrderPart extends Model
 {
     protected $fillable = [
         'order_id', 'store_id', 'store_name', 'order_status', 'delivery_status', 'payment_status',
-        'subtotal', 'items_count', 'courier', 'tracking_number', 'shipped_at', 'cancel_reason', 'hidden_at', 'row_color',
+        'subtotal', 'items_count', 'courier', 'tracking_number', 'shipped_at', 'abs_awb', 'abs_shipped_at', 'courier_requested_at', 'cancel_reason', 'hidden_at', 'row_color',
     ];
 
     protected function casts(): array
@@ -20,6 +20,8 @@ class OrderPart extends Model
             'subtotal' => 'decimal:2',
             'items_count' => 'integer',
             'shipped_at' => 'datetime',
+            'abs_shipped_at' => 'datetime',
+            'courier_requested_at' => 'datetime',
         ];
     }
 

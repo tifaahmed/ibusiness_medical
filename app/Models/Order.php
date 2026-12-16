@@ -185,6 +185,28 @@ class Order extends Model implements HasMedia
     }
 
     /** One row per store that fulfils part of this order, each with its own statuses. */
+    /**
+     * The stores' parcels of this order as the ship screens need them: one row per store with lines in the order,
+     * with its AWB if booked, whether the store asked for a courier, and the ABS warehouse it is collected from.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function absParts(): array
+    {
+        return $this->parts()->where('items_count', '>', 0)->with('store')->get()->map(fn (OrderPart $p) => [
+            'store_id' => $p->store_id,
+            'name' => $p->storeLabel('ar') ?: $p->storeLabel('en'),
+            'items_count' => (int) $p->items_count,
+            'subtotal' => (float) $p->subtotal,
+            'order_status' => $p->order_status,
+            'abs_awb' => $p->abs_awb,
+            'abs_shipped_at' => $p->abs_shipped_at?->toDateTimeString(),
+            'courier_requested_at' => $p->courier_requested_at?->toDateTimeString(),
+            'location_id' => $p->store?->abs_location_id,
+            'location_label' => $p->store?->abs_location_label,
+        ])->values()->all();
+    }
+
     public function parts(): HasMany
     {
         return $this->hasMany(OrderPart::class)->orderBy('id');

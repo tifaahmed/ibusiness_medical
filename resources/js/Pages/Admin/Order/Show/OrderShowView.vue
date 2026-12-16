@@ -161,7 +161,7 @@
               <button
                 v-if="canShip"
                 type="button"
-                @click="shipping = true"
+                @click="startShipping"
                 class="btn-golden inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-3 py-1.5 h-8 text-sm font-semibold text-primary-foreground shadow-xs transition-all hover:bg-primary/90 cursor-pointer"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
@@ -732,7 +732,7 @@
 </template>
 
 <script setup>
-import { Link, usePage } from "@inertiajs/vue3";
+import { Link, router, usePage } from "@inertiajs/vue3";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import OrderLayout from "../OrderLayout.vue";
 import OrderLogTimeline from "./OrderLogTimeline.vue";
@@ -764,6 +764,8 @@ const props = defineProps({
   },
   shipments: { type: Array, default: () => [] },
   parts: { type: Array, default: () => [] },
+  /* The stores' parcels (ABS); more than one means each is shipped from its own screen. */
+  shipParts: { type: Array, default: () => [] },
   invoiceAllUrl: { type: String, default: '' },
   absConfigured: {
     type: Boolean,
@@ -839,13 +841,22 @@ const statusDialog = ref(null);
 /** Whether the ship dialog is open. */
 const shipping = ref(false);
 
+/* One store: the dialog. Several stores: each parcel has its own screen, so go to the page that lists them. */
+function startShipping() {
+  if (props.shipParts.length > 1) {
+    router.visit(route('admin.order.ship.page', props.order.order_code));
+    return;
+  }
+  shipping.value = true;
+}
+
 /* Every condition that has to hold before an order can go to the courier.
    A trashed order is one somebody decided should not exist; an order with an
    AWB has already gone; and with no ABS key the button could only ever fail,
    so it is not offered at all. The server checks all three again. */
 const canShip = computed(() => Boolean(
   canManage.value
-  && props.order.kind !== 'relatives'
+  && !['relatives', 'cards'].includes(props.order.kind)
   && props.absConfigured
   && !props.order.deleted_at
   && !props.order.abs_awb,

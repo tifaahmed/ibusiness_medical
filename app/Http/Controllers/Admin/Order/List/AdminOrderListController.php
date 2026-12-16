@@ -70,6 +70,8 @@ class AdminOrderListController extends BaseController
         return Inertia::render('Admin/Order/List', [
             'orders' => (new AdminOrderListCollection($orders))->toArray($request),
             'filters' => $filters,
+            /* No ABS key = no ship button in the table (it could only fail). */
+            'absConfigured' => \App\Services\Abs\AbsClient::isConfigured(),
             /* The options the bulk-status control on the list page offers —
                served from the enum so the table cannot drift from it. */
             'orderStatuses' => array_values(OrderStatusEnum::getOptions()),

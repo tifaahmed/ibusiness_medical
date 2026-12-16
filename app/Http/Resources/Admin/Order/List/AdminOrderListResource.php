@@ -17,6 +17,18 @@ class AdminOrderListResource extends JsonResource
         return [
             'id' => $this->id,
             'order_code' => $this->order_code,
+            // The ABS waybill once the order has been handed to the courier (null = not shipped yet).
+            'abs_awb' => $this->abs_awb,
+            // Several stores = several parcels: how many there are, how many are booked, how many stores asked for a courier.
+            'abs_parts' => (function () {
+                $parts = $this->parts->where('items_count', '>', 0);
+
+                return $parts->count() > 1 ? [
+                    'total' => $parts->count(),
+                    'shipped' => $parts->filter(fn ($p) => filled($p->abs_awb))->count(),
+                    'requested' => $parts->filter(fn ($p) => $p->courier_requested_at && blank($p->abs_awb))->count(),
+                ] : null;
+            })(),
             // When the buyer hid this order from their own list (null = not hidden). The admin still sees it.
             'hidden_by_customer_at' => $this->hidden_by_customer_at?->toAtomString(),
             // What the order is for: 'cards' (physical cards) or 'products' (the shop).

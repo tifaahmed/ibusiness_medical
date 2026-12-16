@@ -43,6 +43,8 @@ class AdminStoreStoreController extends BaseController
                 'ships_everywhere' => $validated['ships_everywhere'] ?? true,
                 'shipping_price' => $validated['shipping_price'] ?? null,
                 'free_shipping_threshold' => $validated['free_shipping_threshold'] ?? null,
+                'abs_location_id' => $validated['abs_location_id'] ?? null,
+                'abs_location_label' => filled($validated['abs_location_id'] ?? null) ? ($validated['abs_location_label'] ?? null) : null,
                 'offer_percent_from' => $validated['offer_percent_from'] ?? null,
                 'offer_percent_to' => $validated['offer_percent_to'] ?? null,
                 'created_by' => Auth::id(),

@@ -157,8 +157,10 @@ use App\Http\Controllers\Admin\Order\Export\AdminOrderExportController;
 use App\Http\Controllers\Admin\Order\ForceDelete\AdminOrderForceDeleteController;
 use App\Http\Controllers\Admin\Order\List\AdminOrderListController;
 use App\Http\Controllers\Admin\Order\Restore\AdminOrderRestoreController;
+use App\Http\Controllers\Admin\Order\Ship\AdminAbsPickupLocationsController;
 use App\Http\Controllers\Admin\Order\Ship\AdminOrderShipCitiesController;
 use App\Http\Controllers\Admin\Order\Ship\AdminOrderShipController;
+use App\Http\Controllers\Admin\Order\Ship\AdminOrderShipPageController;
 use App\Http\Controllers\Admin\Order\Ship\AdminOrderShipPreviewController;
 use App\Http\Controllers\Admin\Order\Show\AdminOrderShowController;
 use App\Http\Controllers\Admin\Order\Trash\AdminOrderTrashController;
@@ -1054,9 +1056,19 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::delete('/admin/store/{store}/staff/{user}', [$staff, 'destroy'])->middleware('throttle:30,1,admin.store.staff.write')->whereNumber(['store', 'user'])->name('admin.store.staff.destroy');
     });
 
+    // ---- A new ABS warehouse for a store (writes to the real courier account): full stores permission only ----
+    Route::middleware('permission:manage stores')->group(function () {
+        $warehouse = \App\Http\Controllers\Admin\Store\Abs\AdminStoreAbsWarehouseController::class;
+        Route::get('/admin/abs/places', [$warehouse, 'places'])->name('admin.abs.places');
+        Route::get('/admin/store/{store}/abs-warehouse/new', [$warehouse, 'create'])->whereNumber('store')->name('admin.store.abs-warehouse.create');
+        Route::post('/admin/store/{store}/abs-warehouse', [$warehouse, 'store'])->middleware('throttle:10,1,admin.store.abs-warehouse')->whereNumber('store')->name('admin.store.abs-warehouse.store');
+    });
+
     // ---- Store (manage stores OR own): the shop a product is catalogued under,
     // with its own branches (address, GPS, phones) ----
     Route::middleware('permission:manage stores|manage own stores')->group(function () {
+        // The warehouses on the ABS account: the store form picks the store's own pickup location from them.
+        Route::get('/admin/abs/pickup-locations', AdminAbsPickupLocationsController::class)->name('admin.abs.pickup-locations');
         Route::get('/admin/store/create', AdminStoreCreateController::class)->name('admin.store.create');
         Route::post('/admin/store', AdminStoreStoreController::class)->name('admin.store.store');
         // Spreadsheet import (upsert only) — static paths, registered before /admin/store/{store}.
@@ -1114,6 +1126,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
          * Only the POST creates a shipment — see ShipOrderAction for why the
          * two ids it needs come from the dialog and never from the order.
          */
+        Route::get('/admin/order/{order}/ship', AdminOrderShipPageController::class)
+            ->where('order', '[A-Za-z0-9\\-]+')
+            ->name('admin.order.ship.page');
         Route::get('/admin/order/{order}/ship/preview', AdminOrderShipPreviewController::class)
             ->where('order', '[A-Za-z0-9\\-]+')
             ->name('admin.order.ship.preview');

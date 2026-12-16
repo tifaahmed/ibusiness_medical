@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin\Order\Actions\Ship;
 use App\Enums\Order\DeliveryStatusEnum;
 use App\Models\Order;
 use App\Models\OrderLog;
+use App\Models\OrderPart;
+use App\Support\OrderParts;
 use App\Services\Abs\AbsClient;
 use App\Services\Abs\AbsShipmentPayload;
 use Illuminate\Http\Request;
@@ -46,17 +48,56 @@ class ShipOrderAction
      *
      * @throws RuntimeException when the order cannot or must not be shipped.
      */
-    public function execute(Order $order, array $validated, Request $request): Order
+    /**
+     * The part (store) an order is being shipped for.
+     *
+     * An order with lines from several stores is shipped one store at a time —
+     * each parcel has its own AWB and is collected from that store's own
+     * warehouse — so the admin must say which. An order with one store (or none)
+     * needs no choice.
+     *
+     * @throws RuntimeException
+     */
+    public function resolvePart(Order $order, mixed $storeId): ?OrderPart
     {
-        $this->guard($order);
+        $parts = $order->parts()->where('items_count', '>', 0)->with('store')->get();
 
-        $body = $this->payload->build($order, $validated);
+        if ($parts->count() > 1) {
+            $part = $parts->firstWhere('store_id', (int) $storeId);
+
+            if (! $part) {
+                throw new RuntimeException('This order has products from several stores. Choose which store\'s parcel to ship.');
+            }
+
+            return $part;
+        }
+
+        return $parts->first();
+    }
+
+    public function execute(Order $order, array $validated, Request $request, ?OrderPart $part = null): Order
+    {
+        $slice = $this->payload->isSlice($order, $part);
+        $this->guard($order, $slice ? $part : null);
+
+        $this->requireWarehouse($part);
+
+        $body = $this->payload->build($order, $validated, $part);
 
         $awb = $this->client->createShipment($body);
 
         try {
-            return DB::transaction(function () use ($order, $awb, $body, $request) {
+            return DB::transaction(function () use ($order, $awb, $body, $request, $part, $slice) {
                 $previousStatus = $order->delivery_status?->value;
+
+                if ($slice) {
+                    return $this->recordPart($order, $part, $awb, $body, $request);
+                }
+
+                if ($part) {
+                    /* The order's one store: its part carries the same AWB so the store's own dashboard shows it. */
+                    $part->forceFill(['abs_awb' => $awb, 'abs_shipped_at' => now(), 'courier' => 'ABS', 'tracking_number' => $awb])->save();
+                }
 
                 $order->update([
                     'abs_awb' => $awb,
@@ -139,13 +180,79 @@ class ShipOrderAction
     }
 
     /**
+     * ABS delivers only for a store that has products in the order AND its own warehouse number in ABS.
+     *
+     * @throws RuntimeException
+     */
+    public function requireWarehouse(?OrderPart $part): void
+    {
+        if (! $part) {
+            throw new RuntimeException('This order has no store products, so ABS delivery does not apply to it.');
+        }
+
+        if ($this->payload->locationFor($part) === null) {
+            $name = $part->storeLabel('ar') ?: $part->storeLabel('en') ?: "#{$part->store_id}";
+
+            throw new RuntimeException("Store \"{$name}\" has no ABS warehouse number. Add it on the store form first.");
+        }
+    }
+
+    /**
+     * One store's parcel of a multi-store order was booked: write its AWB on the part, let the order's overall
+     * state follow the parts, and log it — in the caller's transaction.
+     */
+    private function recordPart(Order $order, OrderPart $part, string $awb, array $body, Request $request): Order
+    {
+        $old = $part->delivery_status;
+
+        $part->forceFill([
+            'abs_awb' => $awb,
+            'abs_shipped_at' => now(),
+            'courier' => 'ABS',
+            'tracking_number' => $awb,
+            'delivery_status' => DeliveryStatusEnum::PROCESSING->value,
+        ])->save();
+
+        OrderLog::record($order->id, Auth::id(), OrderLog::ACTION_SHIPPED, ['abs_awb' => null], [
+            'abs_awb' => $awb,
+            'carrier' => 'ABS',
+            'store_id' => $part->store_id,
+            'part' => true,
+            'governorate_id' => $body['shipment']['governorateId'] ?? null,
+            'city_id' => $body['shipment']['cityId'] ?? null,
+            'cash' => $body['shipment']['cash'] ?? null,
+            'pickup_location_id' => $body['locationId'] ?? null,
+        ], $request);
+
+        if ($old !== DeliveryStatusEnum::PROCESSING->value) {
+            OrderLog::record($order->id, Auth::id(), OrderLog::ACTION_DELIVERY_STATUS_CHANGED, ['delivery_status' => $old], [
+                'delivery_status' => DeliveryStatusEnum::PROCESSING->value, 'store_id' => $part->store_id, 'part' => true,
+            ], $request);
+        }
+
+        OrderParts::recompute($order, Auth::id(), $request, ['store_id' => $part->store_id]);
+
+        Log::info('Order part shipped with ABS.', ['order_id' => $order->id, 'store_id' => $part->store_id, 'admin_id' => Auth::id(), 'abs_awb' => $awb]);
+
+        return $order->refresh();
+    }
+
+    /**
      * The states an order must not be shipped from.
      *
      * @throws RuntimeException
      */
-    private function guard(Order $order): void
+    private function guard(Order $order, ?OrderPart $slice = null): void
     {
-        if ($order->isShipped()) {
+        if ($slice) {
+            if (filled($slice->abs_awb)) {
+                throw new RuntimeException("This store's parcel was already shipped under AWB {$slice->abs_awb}.");
+            }
+
+            if ($slice->order_status === \App\Enums\Order\OrderStatusEnum::FAILED->value) {
+                throw new RuntimeException("This store rejected its part of the order; there is nothing to ship.");
+            }
+        } elseif ($order->isShipped()) {
             throw new RuntimeException(
                 "This order was already shipped under AWB {$order->abs_awb}."
             );

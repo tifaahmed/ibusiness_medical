@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Order\Ship;
 
 use App\Http\Controllers\Controller as BaseController;
+use App\Http\Controllers\Admin\Order\Actions\Ship\ShipOrderAction;
 use App\Models\Order;
 use App\Services\Abs\AbsAddressMatcher;
 use App\Services\Abs\AbsClient;
@@ -18,6 +19,7 @@ class AdminOrderShipPreviewController extends BaseController
         private readonly AbsClient $client,
         private readonly AbsAddressMatcher $matcher,
         private readonly AbsShipmentPayload $payload,
+        private readonly ShipOrderAction $shipper,
     ) {}
 
     /**
@@ -44,11 +46,26 @@ class AdminOrderShipPreviewController extends BaseController
             ], 422);
         }
 
-        if ($orderModel->isShipped()) {
+        /* An order with products from several stores is shipped one store's parcel at a time. */
+        try {
+            $part = $this->shipper->resolvePart($orderModel, $request->query('store_id'));
+        } catch (\RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+        $slice = $this->payload->isSlice($orderModel, $part);
+
+        $shippedAwb = $slice ? $part->abs_awb : $orderModel->abs_awb;
+        if (filled($shippedAwb)) {
             return response()->json([
-                'message' => "This order was already shipped under AWB {$orderModel->abs_awb}.",
-                'abs_awb' => $orderModel->abs_awb,
+                'message' => ($slice ? "This store's parcel" : 'This order')." was already shipped under AWB {$shippedAwb}.",
+                'abs_awb' => $shippedAwb,
             ], 422);
+        }
+
+        try {
+            $this->shipper->requireWarehouse($part);
+        } catch (\RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
         }
 
         try {
@@ -71,7 +88,7 @@ class AdminOrderShipPreviewController extends BaseController
         $body = $this->payload->build($orderModel, [
             'governorate_id' => $destination['governorate']['selected_id'],
             'city_id' => $destination['city']['selected_id'],
-        ]);
+        ], $part);
 
         return response()->json([
             'order' => [
@@ -94,15 +111,26 @@ class AdminOrderShipPreviewController extends BaseController
                 'payment_type_label' => $orderModel->payment_type?->label(),
                 'total_amount' => (float) $orderModel->total_amount,
                 'total_paid' => (float) $orderModel->total_paid,
-                'cod_amount' => $this->payload->codAmount($orderModel),
+                'cod_amount' => $slice ? $this->payload->partCodAmount($orderModel, $part) : $this->payload->codAmount($orderModel),
             ],
+            /* Which store's parcel this is, and where the courier will collect it. */
+            'part' => $part ? [
+                'store_id' => $part->store_id,
+                'store_name' => $part->storeLabel('ar') ?: $part->storeLabel('en'),
+                'is_slice' => $slice,
+                'items_count' => (int) $part->items_count,
+                'subtotal' => (float) $part->subtotal,
+                'courier_requested_at' => $part->courier_requested_at?->toDateTimeString(),
+                'location_id' => $this->payload->locationFor($part),
+                'location_label' => $part->store?->abs_location_label,
+            ] : null,
             'destination' => $destination,
             /* The literal body of the POST. The dialog shows it verbatim, so
                nothing reaches the courier that the admin could not have read
                on the way past. */
             'payload' => $body,
-            'warnings' => $this->warnings($orderModel, $destination),
-            'pickup_booked' => filled(config('services.abs.location_id')),
+            'warnings' => $this->warnings($orderModel, $destination, $part),
+            'pickup_booked' => $this->payload->locationFor($part) !== null,
         ]);
     }
 
@@ -159,7 +187,7 @@ class AdminOrderShipPreviewController extends BaseController
      * @param  array{governorate: array<string, mixed>, city: array<string, mixed>}  $destination
      * @return list<string>
      */
-    private function warnings(Order $order, array $destination): array
+    private function warnings(Order $order, array $destination, ?\App\Models\OrderPart $part = null): array
     {
         $warnings = [];
 
@@ -181,12 +209,9 @@ class AdminOrderShipPreviewController extends BaseController
 
         /* A courier told to collect nothing on an unpaid cash order is a
            delivery that earns nothing — almost always a data problem. */
-        if ($this->payload->codAmount($order) <= 0 && (float) $order->total_paid <= 0) {
+        $cod = $this->payload->isSlice($order, $part) ? $this->payload->partCodAmount($order, $part) : $this->payload->codAmount($order);
+        if ($cod <= 0 && (float) $order->total_paid <= 0) {
             $warnings[] = 'no_cod';
-        }
-
-        if (blank(config('services.abs.location_id'))) {
-            $warnings[] = 'no_pickup_location';
         }
 
         return $warnings;

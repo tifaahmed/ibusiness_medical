@@ -15,16 +15,16 @@
   on a failure so a wrong city can be fixed without losing everything else.
 -->
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="inline">
     <div
       v-if="open"
-      class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:items-center"
-      role="dialog"
-      aria-modal="true"
+      :class="inline ? '' : 'fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:items-center'"
+      :role="inline ? undefined : 'dialog'"
+      :aria-modal="inline ? undefined : 'true'"
       :aria-label="t.order?.ship_title || 'Ship with ABS'"
-      @click.self="close"
+      @click.self="inline ? null : close()"
     >
-      <div class="my-auto w-full max-w-3xl rounded-xl border border-border bg-card text-card-foreground shadow-lg">
+      <div :class="inline ? 'w-full' : 'my-auto max-w-3xl w-full'" class="rounded-xl border border-border bg-card text-card-foreground shadow-lg">
         <!-- Header -->
         <div class="flex items-center gap-2 border-b border-border p-3 sm:p-4">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-golden-yellow">
@@ -68,7 +68,7 @@
           </div>
         </div>
 
-        <div v-else-if="preview" class="max-h-[70vh] space-y-4 overflow-y-auto p-3 sm:p-4">
+        <div v-else-if="preview" class="space-y-4 p-3 sm:p-4" :class="inline ? '' : 'max-h-[70vh] overflow-y-auto'">
           <!-- What the admin should look at twice. Never blocking on its own:
                the submit is gated by the two ids, not by these. -->
           <ul v-if="warnings.length" class="space-y-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
@@ -80,6 +80,31 @@
               <span>{{ warningText(warning) }}</span>
             </li>
           </ul>
+
+          <!-- Whose parcel this is and where the courier collects it (several stores = one parcel each). -->
+          <section v-if="preview.part" class="rounded-lg border border-border" data-testid="ship-part">
+            <header class="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {{ t.order?.ship_pickup || 'Pickup (store warehouse)' }}
+            </header>
+            <dl class="grid grid-cols-1 gap-x-4 gap-y-2 p-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt class="text-xs text-muted-foreground">{{ t.order?.store || 'Store' }}</dt>
+                <dd class="font-medium">
+                  {{ preview.part.store_name || '—' }}
+                  <span v-if="preview.part.is_slice" class="ms-1 text-xs text-muted-foreground">({{ preview.part.items_count }} · {{ preview.part.subtotal }})</span>
+                </dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted-foreground">ABS pickup location</dt>
+                <dd class="font-medium">
+                  #<span dir="ltr">{{ preview.part.location_id }}</span> — {{ preview.part.location_label || '—' }}
+                </dd>
+              </div>
+              <div v-if="preview.part.courier_requested_at" class="sm:col-span-2">
+                <span class="chip chip-warning">{{ t.order?.courier_requested || 'The store asked for a courier' }} · {{ preview.part.courier_requested_at }}</span>
+              </div>
+            </dl>
+          </section>
 
           <!-- 1. Destination — the reason this dialog exists -->
           <section class="rounded-lg border border-border">
@@ -274,6 +299,10 @@ import SearchableSelect from "@/Components/ui/SearchableSelect.vue";
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  /* Drawn in the page flow (the /admin/order/{code}/ship page) instead of as an overlay. */
+  inline: { type: Boolean, default: false },
+  /* The store whose parcel is being shipped, on an order with products from several stores. */
+  storeId: { type: [Number, String], default: null },
   orderCode: { type: String, required: true },
 });
 
@@ -403,7 +432,7 @@ async function load() {
   preview.value = null;
 
   try {
-    const response = await fetch(route('admin.order.ship.preview', props.orderCode), {
+    const response = await fetch(props.storeId ? route('admin.order.ship.preview', { order: props.orderCode, store_id: props.storeId }) : route('admin.order.ship.preview', props.orderCode), {
       headers: { Accept: 'application/json' },
     });
     const body = await response.json();
@@ -469,6 +498,7 @@ function submit() {
   submitError.value = null;
 
   router.post(route('admin.order.ship', props.orderCode), {
+    store_id: props.storeId || null,
     governorate_id: form.value.governorate_id,
     city_id: form.value.city_id,
     cash: form.value.cash === '' || form.value.cash === null ? null : Number(form.value.cash),

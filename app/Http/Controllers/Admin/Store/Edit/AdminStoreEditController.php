@@ -37,6 +37,8 @@ class AdminStoreEditController extends BaseController
                 'ships_everywhere' => (bool) $store->ships_everywhere,
                 'shipping_governorate_ids' => $store->shippingGovernorates()->pluck('governorates.id')->all(),
                 'shipping_group_id' => $store->shipping_group_id,
+                'abs_location_id' => $store->abs_location_id,
+                'abs_location_label' => $store->abs_location_label,
                 'new_shipping_group_name' => '',
                 'group_price' => $store->shippingGroup?->price,
                 'group_free_threshold' => $store->shippingGroup?->free_threshold,

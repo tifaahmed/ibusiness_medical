@@ -1,5 +1,5 @@
 <template>
-  <OrderListView :orders="orders" :filters="filters" :order-statuses="orderStatuses" />
+  <OrderListView :orders="orders" :filters="filters" :order-statuses="orderStatuses" :abs-configured="absConfigured" />
 </template>
 
 <script setup>
@@ -22,6 +22,7 @@ const props = defineProps({
       created_to: ''
     })
   },
+  absConfigured: { type: Boolean, default: false },
   orderStatuses: {
     type: Array,
     default: () => []

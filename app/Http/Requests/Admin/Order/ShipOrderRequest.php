@@ -39,6 +39,8 @@ class ShipOrderRequest extends FormRequest
              * `cash` is `present`-friendly rather than `filled`: zero is a real
              * instruction ("collect nothing, it is paid"), not a missing value.
              */
+            /* Which store's parcel, on an order with products from several stores. */
+            'store_id' => ['nullable', 'integer', 'min:1'],
             'cash' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
             'contents' => ['nullable', 'string', 'max:500'],
             'special_instructions' => ['nullable', 'string', 'max:500'],

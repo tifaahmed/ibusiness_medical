@@ -160,7 +160,7 @@
       </div>
 
       <div class="flex-1 min-h-0 lg:flex-none w-full max-w-full px-2 sm:px-3 md:px-4 lg:px-6 pb-2 sm:pb-3 md:pb-4 lg:pb-6 overflow-hidden lg:overflow-visible">
-        <OrderListTable :orders="orders" :order-statuses="orderStatuses" />
+        <OrderListTable :orders="orders" :order-statuses="orderStatuses" :abs-configured="absConfigured" />
       </div>
     </div>
   </OrderLayout>
@@ -195,6 +195,7 @@ const props = defineProps({
       created_to: ''
     })
   },
+  absConfigured: { type: Boolean, default: false },
   orderStatuses: {
     type: Array,
     default: () => []

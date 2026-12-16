@@ -325,6 +325,35 @@
                         <circle cx="12" cy="12" r="3"></circle>
                       </svg>
                     </Link>
+                    <!-- Hand the order to the courier (ABS): opens the details page, nothing is sent until it is confirmed there. -->
+                    <Link
+                      v-if="canShip(order)"
+                      :href="route('admin.order.ship.page', order.order_code)"
+                      data-testid="order-ship"
+                      class="inline-flex items-center justify-center rounded-md border border-border bg-background p-1.5 text-muted-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                      :title="t.order?.ship_action || 'Ship with ABS'"
+                      :aria-label="t.order?.ship_action || 'Ship with ABS'"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path>
+                        <path d="M15 18H9"></path>
+                        <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path>
+                        <circle cx="17" cy="18" r="2"></circle>
+                        <circle cx="7" cy="18" r="2"></circle>
+                      </svg>
+                    </Link>
+                    <span
+                      v-if="order.abs_parts"
+                      class="chip font-mono text-[11px]"
+                      :class="order.abs_parts.requested ? 'chip-warning' : 'chip-info'"
+                      :title="t.order?.ship_parts_title || 'Parcels shipped / stores'"
+                    >{{ order.abs_parts.shipped }}/{{ order.abs_parts.total }}</span>
+                    <span
+                      v-else-if="order.abs_awb"
+                      class="chip chip-info font-mono text-[11px]"
+                      dir="ltr"
+                      :title="t.order?.ship_shipped_at || 'Shipped with ABS'"
+                    >{{ order.abs_awb }}</span>
                     <Link
                       v-if="canManage"
                       :href="route('admin.order.edit', order.order_code)"
@@ -429,6 +458,11 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  /* Whether an ABS key is configured; without one the ship button is not drawn. */
+  absConfigured: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const page = usePage();
@@ -445,6 +479,12 @@ const canManage = computed(() => {
   const permissions = page.props.authUserPermissions || page.props.auth?.user?.permissions || [];
   return permissions.includes('manage orders') || permissions.includes('manage own orders');
 });
+
+/* Same conditions as the order page's button: manageable, ABS set up, not a relatives' fee order, not already shipped. */
+function canShip(order) {
+  if (order.abs_parts) return canManage.value && props.absConfigured && order.abs_parts.shipped < order.abs_parts.total;
+  return canManage.value && props.absConfigured && !['relatives', 'cards'].includes(order.kind) && !order.abs_awb;
+}
 
 // Badge palettes per AGENTS.md: matching colors for every state.
 const statusClass = {

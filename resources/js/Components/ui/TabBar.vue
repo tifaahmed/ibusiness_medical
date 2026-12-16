@@ -1,5 +1,5 @@
 <template>
-  <div class="flex gap-2 border-b border-border" role="tablist">
+  <div class="flex flex-wrap gap-2 border-b border-border" role="tablist">
     <button
       v-for="tab in tabs"
       :key="tab.key"

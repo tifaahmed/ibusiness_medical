@@ -66,6 +66,103 @@ class AbsClient
     }
 
     /**
+     * The districts of one city (a new warehouse is addressed by its district id).
+     *
+     * @return list<array{id: int, label: string}>
+     *
+     * @throws RuntimeException
+     */
+    public function districts(int $cityId): array
+    {
+        return $this->dropdown('/api/v1/shared/dropdown/districts', ['cityId' => $cityId]);
+    }
+
+    /**
+     * Register a new pickup location (warehouse) on the ABS account: `POST /api/v1/verification/pickups-location`,
+     * answered 201. Returns the new location id when the answer carries one (the response body is not documented).
+     *
+     * @param  array<string, mixed>  $body
+     *
+     * @throws RuntimeException
+     */
+    public function createPickupLocation(array $body): ?int
+    {
+        $path = '/api/v1/verification/pickups-location';
+
+        try {
+            $response = $this->request()->post($this->url($path).'?lang=ar', $body);
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            Log::error('ABS did not answer while adding a pickup location.', ['route' => $path, 'message' => $e->getMessage()]);
+
+            throw new RuntimeException('ABS did not answer. The warehouse MAY have been added: check the list in ABS before trying again. / ABS ما ردش، ممكن المخزن يكون اتضاف: راجع القايمة قبل ما تعيد.');
+        }
+
+        if ($response->failed()) {
+            Log::error('ABS refused a new pickup location.', ['route' => $path, 'status' => $response->status(), 'response' => $response->json() ?? $response->body()]);
+
+            throw new RuntimeException($this->errorMessage($response->json(), $response->status()));
+        }
+
+        $id = $response->json('data.locationId') ?? $response->json('data.id') ?? $response->json('data');
+
+        return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
+    }
+
+    /**
+     * The pickup locations (warehouses) registered on the ABS account.
+     *
+     * Not a `{id, value}` dropdown like the others: ABS answers with
+     * `locationId` / `locationName` and the address parts, which are folded into
+     * one readable line so an admin can recognise a warehouse and a store can be
+     * shown where its courier will collect from.
+     *
+     * @return list<array{id: int, name: string, address: string, label: string, contact: ?string}>
+     *
+     * @throws RuntimeException
+     */
+    public function pickupLocations(): array
+    {
+        $path = '/api/v1/shared/dropdown/pickup-locations';
+        $response = $this->request()->get($this->url($path), ['lang' => 'ar']);
+
+        if ($response->failed()) {
+            Log::error('ABS pickup locations could not be read.', [
+                'route' => $path,
+                'status' => $response->status(),
+                'response' => $response->json() ?? $response->body(),
+            ]);
+
+            throw new RuntimeException($this->errorMessage($response->json(), $response->status()));
+        }
+
+        return collect($response->json('data') ?? [])
+            ->filter(fn ($row) => is_array($row) && isset($row['locationId']))
+            ->map(function (array $row) {
+                $name = trim((string) ($row['locationName'] ?? ''));
+                $address = collect([
+                    $row['streetName'] ?? null,
+                    filled($row['buildingNumber'] ?? null) ? 'مبنى '.$row['buildingNumber'] : null,
+                    filled($row['floor'] ?? null) ? 'دور '.$row['floor'] : null,
+                    filled($row['apartment'] ?? null) ? 'شقة '.$row['apartment'] : null,
+                    $row['landmarkNearby'] ?? null,
+                    $row['districtName'] ?? null,
+                    $row['cityName'] ?? null,
+                    $row['governorateName'] ?? null,
+                ])->filter(fn ($v) => filled($v))->unique()->implode('، ');
+
+                return [
+                    'id' => (int) $row['locationId'],
+                    'name' => $name,
+                    'address' => $address,
+                    'label' => trim($name.($address !== '' && $address !== $name ? ' — '.$address : '')),
+                    'contact' => collect([$row['contactPersonName'] ?? null, $row['contactPersonPhone'] ?? null])->filter()->implode(' · ') ?: null,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
      * Book one shipment and return the AWB ABS generated for it.
      *
      * The AWB is the whole point of the call: it is the number the parcel is

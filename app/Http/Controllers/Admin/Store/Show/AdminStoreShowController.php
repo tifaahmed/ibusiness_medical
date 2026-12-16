@@ -46,6 +46,8 @@ class AdminStoreShowController extends BaseController
                 'contract' => $store->contract,
                 'staff' => $canManageStaff ? \App\Http\Controllers\Admin\Store\Staff\AdminStoreStaffController::payload($store) : [],
                 'staff_log' => $canManageStaff ? \App\Http\Controllers\Admin\Store\Staff\AdminStoreStaffController::logPayload($store) : [],
+                'abs_location_id' => $store->abs_location_id,
+                'abs_location_label' => $store->abs_location_label,
                 'logo' => $store->logo,
                 'header' => $store->header,
                 'gallery' => $store->gallery,

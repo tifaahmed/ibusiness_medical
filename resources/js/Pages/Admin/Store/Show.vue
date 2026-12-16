@@ -19,6 +19,24 @@
           </div>
         </div>
 
+        <!-- ABS delivery: the state of this store, and the way to the fields where it is entered. -->
+        <div data-slot="card" class="bg-card text-card-foreground rounded-xl border border-border shadow-sm p-4 space-y-3 w-full" data-testid="store-abs-card">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-semibold">شحن ABS</h3>
+            <span :class="store.abs_location_id ? 'chip chip-positive' : 'chip chip-warning'">{{ store.abs_location_id ? 'الشحن مفعّل' : 'الشحن غير مفعّل' }}</span>
+            <Link :href="route('admin.store.edit', store.id) + '?tab=abs'" class="ms-auto btn-golden inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground" data-testid="store-abs-enter">
+              {{ store.abs_location_id ? 'تعديل بيانات ABS' : 'إدخال بيانات ABS' }}
+            </Link>
+          </div>
+          <p v-if="store.abs_location_id" class="text-sm">{{ store.abs_location_label || '—' }}</p>
+          <dl v-if="store.abs_location_id" class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2 text-sm">
+            <div v-for="row in [['Location ID', store.abs_location_id]]" :key="row[0]" class="min-w-0">
+              <dt class="text-xs text-muted-foreground">{{ row[0] }}</dt>
+              <dd class="font-mono break-all" dir="ltr">{{ row[1] || '—' }}</dd>
+            </div>
+          </dl>
+        </div>
+
         <StoreStaffPanel class="w-full" :store-id="store.id" :staff="store.staff || []" :log="store.staff_log || []" :merchant-permissions="merchantPermissions" :can-manage="canManageStaff" />
 
         <div v-if="store.header" class="rounded-xl overflow-hidden border border-border">
