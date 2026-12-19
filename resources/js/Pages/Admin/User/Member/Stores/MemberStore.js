@@ -11,7 +11,7 @@ import { afterSave } from '@/composables/useSaveAndStay';
 // snapshot of what is about to be sent, without dragging along the
 // useForm() helper's own methods (transform, reset, data, ...).
 const FORM_FIELD_KEYS = [
-    'id', 'slug', 'name', 'email', 'phone', 'password', 'password_confirmation',
+    'id', 'slug', 'name', 'email', 'phone', 'phone_verified', 'password', 'password_confirmation',
     'avatar', 'avatar_url', 'membership_number', 'takeover_membership_id', 'national_id', 'registration_date',
     'expiration_date', 'is_active', 'is_visible', 'is_paid', 'is_trial', 'trial_ends_at', 'trial_locked', 'fixed_code', 'fixed_code_expires_at', 'payment_type', 'member_kind',
     'membership_completed_at', 'has_member_payments', 'initial_payment_amount',
@@ -70,6 +70,7 @@ export const useMemberStore = defineStore('member', {
             name: '',
             email: '',
             phone: '',
+            phone_verified: false,
             password: '',
             password_confirmation: '',
             avatar: null,
@@ -214,6 +215,7 @@ export const useMemberStore = defineStore('member', {
             this.form.name = member.name || '';
             this.form.email = member.email || '';
             this.form.phone = member.phone || '';
+            this.form.phone_verified = !!member.phone_verified;
             this.form.password = '';
             this.form.password_confirmation = '';
             this.form.avatar = null;

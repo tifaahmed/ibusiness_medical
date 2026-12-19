@@ -10,9 +10,8 @@ use Illuminate\Http\Request;
  *
  * - Unescaped unicode: Arabic costs 2 bytes a letter instead of the 6 that
  *   `\uXXXX` escapes take, which is most of the payload on a text-heavy list.
- * - A strong ETag over the body: a repeat request the app already holds is
- *   answered `304` with no body at all (the browser's HTTP cache does the
- *   `If-None-Match` dance without any client code).
+ * - No ETag and no `304`: the host's CDN answered a repeat request with an
+ *   empty `304` from its own cache, and the app reads the body of every list.
  * - `Cache-Control: public`, short `max-age` plus `stale-while-revalidate`, so
  *   going back to a screen paints from cache instantly and refreshes behind it.
  */
@@ -25,13 +24,14 @@ trait RespondsCompactly
     {
         $response = response()->json($payload, 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        $response->setEtag(md5((string) $response->getContent()));
         $response->headers->set(
             'Cache-Control',
             "public, max-age={$maxAge}, stale-while-revalidate=".($maxAge * 5),
         );
         $response->headers->set('Vary', 'Accept-Language, X-Locale');
-        $response->isNotModified($request);
+
+        // No `isNotModified()` here: a 304 with an empty body breaks the app's list screens
+        // (stores, facilities, shop), which read the body. Always answer 200 with the full list.
 
         return $response;
     }

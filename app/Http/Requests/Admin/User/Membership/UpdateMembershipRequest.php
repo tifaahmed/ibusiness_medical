@@ -184,6 +184,7 @@ class UpdateMembershipRequest extends FormRequest
                 Rule::unique(User::class)->ignore($user->id),
             ],
             'phone' => ['required', 'string', 'regex:/^01\d{9}$/', $this->uniqueUnlessUnchanged('users', 'phone', $user->id, $user->phone, 'This phone number already belongs to another member.')],
+            'phone_verified' => ['nullable', 'boolean'],
             'password' => ['nullable', 'confirmed', Password::defaults()],
             'membership_number' => $membershipNumberRule,
             'national_id' => [$this->boolean('is_trial') ? 'nullable' : 'required', 'string', 'digits:14', $this->uniqueUnlessUnchanged('memberships', 'national_id', $membershipId, $editingMembership?->national_id, 'This National ID already belongs to another card.')],

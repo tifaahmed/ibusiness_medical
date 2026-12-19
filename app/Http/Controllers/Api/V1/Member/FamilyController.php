@@ -153,10 +153,11 @@ class FamilyController extends Controller
     }
 
     /**
-     * Any relative, added from the app. Needs the national ID number and waits
-     * for staff approval before it counts on the card. Pictures (ID card faces,
-     * photo) are OPTIONAL: the app sends none (owner decision 2026-11-28), older
-     * builds still do and they are kept.
+     * Any relative, added from the app. Waits for staff approval before it counts
+     * on the card. The National ID is OPTIONAL here: the relative needs at least
+     * one of phone / date of birth / National ID, which `CreateRelative` enforces
+     * (contract item 7). Pictures (ID card faces, photo) are OPTIONAL too: the app
+     * sends none (owner decision 2026-11-28), older builds still do and they are kept.
      */
     public function storeMember(Request $request): JsonResponse
     {
@@ -166,7 +167,7 @@ class FamilyController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'regex:'.self::FIRST_NAME_PATTERN],
             'relationship' => ['required', Rule::in(self::FIRST_DEGREE)],
-            'national_id' => ['required', 'digits:14'],
+            'national_id' => ['nullable', 'digits:14'],
             'phone' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'id_front' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp'],
@@ -195,7 +196,7 @@ class FamilyController extends Controller
             $familyMember = $this->createRelative->handle($membership, [
                 'name' => $typedName,
                 'relationship' => $validated['relationship'],
-                'national_id' => $validated['national_id'],
+                'national_id' => $validated['national_id'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'date_of_birth' => $validated['date_of_birth'] ?? null,
             ], Membership::ADDED_BY_MEMBER, null, $request);

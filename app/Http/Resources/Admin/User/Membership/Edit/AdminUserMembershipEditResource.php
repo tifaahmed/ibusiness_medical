@@ -21,6 +21,8 @@ class AdminUserMembershipEditResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
+            'phone_verified' => $this->phone_verified_at !== null,
+            'password_set' => $this->password_set_at !== null,
             'slug' => $this->slug,
             'avatar_url' => get_image_url($this->resource, 'avatar'),
             'membership' => $this->whenLoaded('memberships', function () use ($request) {
