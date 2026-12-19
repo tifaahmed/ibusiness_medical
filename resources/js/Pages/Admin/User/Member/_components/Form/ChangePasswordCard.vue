@@ -11,6 +11,17 @@
     </div>
     <div class="px-6">
       <div class="space-y-4">
+        <div>
+          <FormCheckbox
+            v-model="passwordSetModel"
+            :label="t.member?.password_set_label || 'Member has added a password'"
+            :error="passwordSetForm.errors.password_set"
+            data-testid="member-password-set"
+          />
+          <p class="text-xs text-white/70 mt-1">
+            {{ t.member?.password_set_help || 'Untick and the member must choose a password at their next sign-in. A password can only be ticked by typing one below.' }}
+          </p>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <FormInput
             v-model="form.password"
@@ -47,14 +58,32 @@
 </template>
 
 <script setup>
-import { FormInput } from "@/Components/form";
+import { FormCheckbox, FormInput } from "@/Components/form";
 import { useForm, usePage } from "@inertiajs/vue3";
 import { computed } from "vue";
 import { useNotification } from "@/composables/useNotification";
 
 const props = defineProps({
   userSlug: { type: String, required: true },
+  passwordSet: { type: Boolean, default: false },
 });
+
+const passwordSetForm = useForm({ password_set: props.passwordSet });
+
+// Only unticking is a real action; the box mirrors the server otherwise (ticking needs a typed password).
+const passwordSetModel = computed({
+  get: () => props.passwordSet,
+  set: (value) => setPasswordSet(!!value),
+});
+
+const setPasswordSet = (value) => {
+  passwordSetForm.password_set = value;
+  passwordSetForm.put(route('admin.user.membership.password-set.update', props.userSlug), {
+    preserveScroll: true,
+    onSuccess: () => useNotification().success(t.value.member?.password_set_updated || 'Saved'),
+    onError: () => useNotification().error(passwordSetForm.errors.password_set || t.value.member?.password_update_failed || 'Failed to update password'),
+  });
+};
 
 const page = usePage();
 const t = computed(() => page.props.translations?.admin || {});

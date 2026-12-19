@@ -29,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Global (not in the api group) so it also sees 401s from auth, 429s from throttles and 404s for unknown URLs.
         $middleware->append(\App\Http\Middleware\LogApiFailures::class);
 
+        // Debug trail of mobile-app calls; does nothing unless MOBILE_API_DEBUG=true.
+        $middleware->append(\App\Http\Middleware\LogMobileApiRequests::class);
+
         $middleware->alias([
             'primary.member' => \App\Http\Middleware\EnsurePrimaryMember::class,
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,

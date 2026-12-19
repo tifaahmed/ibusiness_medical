@@ -97,7 +97,7 @@
 
       <!-- Password tab — its own form, independent of the profile form above -->
       <div v-show="activeTab === 'password'">
-        <ChangePasswordCard :user-slug="member?.slug" />
+        <ChangePasswordCard :user-slug="member?.slug" :password-set="!!member?.password_set" />
       </div>
 
       <!-- Addresses tab — multiple addresses per member, each with a type

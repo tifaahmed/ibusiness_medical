@@ -55,12 +55,25 @@ class UpdateUserMembershipAction
                 : null;
             $passwordUpdated = ! empty($validated['password']);
 
-            // Update the user
-            $user->update([
+            // "Phone verified" is ticked by an admin on the form. A new number is verified only if it is ticked now;
+            // an unchanged number keeps its verified time. Unticking clears it. Never set by anything else.
+            $phoneVerifiedBefore = $user->phone_verified_at !== null;
+            $userChanges = [
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'phone' => $validated['phone'] ?? null,
-            ]);
+            ];
+            if (array_key_exists('phone_verified', $validated)) {
+                $phoneChanged = ($validated['phone'] ?? null) !== $user->phone;
+                if (! $validated['phone_verified']) {
+                    $userChanges['phone_verified_at'] = null;
+                } elseif ($phoneChanged || $user->phone_verified_at === null) {
+                    $userChanges['phone_verified_at'] = now();
+                }
+            }
+
+            // Update the user
+            $user->update($userChanges);
 
             // Update password if provided
             if ($passwordUpdated) {
@@ -220,6 +233,12 @@ class UpdateUserMembershipAction
             $activeMembership = $user->memberships->where('is_active', true)->first();
 
             $newSnapshot = $this->snapshot($user->name, $user->email, $updatedMembership->fresh());
+            if (array_key_exists('phone_verified', $validated)) {
+                if ($oldSnapshot !== null) {
+                    $oldSnapshot['phone_verified'] = $phoneVerifiedBefore;
+                }
+                $newSnapshot['phone_verified'] = $user->fresh()->phone_verified_at !== null;
+            }
             if ($passwordUpdated) {
                 $oldSnapshot['password_changed'] = false;
                 $newSnapshot['password_changed'] = true;

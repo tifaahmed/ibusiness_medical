@@ -288,6 +288,7 @@ use App\Http\Controllers\Admin\User\Membership\Store\AdminUserMembershipStoreCon
 use App\Http\Controllers\Admin\User\Membership\Trash\AdminUserMembershipTrashController;
 use App\Http\Controllers\Admin\User\Membership\Update\AdminUserMembershipUpdateController;
 use App\Http\Controllers\Admin\User\Membership\UpdatePassword\AdminUserMembershipUpdatePasswordController;
+use App\Http\Controllers\Admin\User\Membership\PasswordSet\AdminUserMembershipPasswordSetController;
 use App\Http\Controllers\Admin\Visitor\AdminVisitorController;
 use App\Http\Controllers\Api\MembershipNumberController;
 use App\Http\Controllers\Guest\MembershipController;
@@ -537,6 +538,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         Route::get('/admin/user/membership/{user}/edit', AdminUserMembershipEditController::class)->name('admin.user.membership.edit');
         Route::put('/admin/user/membership/{user}', AdminUserMembershipUpdateController::class)->name('admin.user.membership.update');
         Route::put('/admin/user/membership/{user}/password', AdminUserMembershipUpdatePasswordController::class)->name('admin.user.membership.password.update');
+        Route::put('/admin/user/membership/{user}/password-set', AdminUserMembershipPasswordSetController::class)->name('admin.user.membership.password-set.update');
         Route::post('/admin/user/membership/{user}/remove-trial', AdminUserMembershipRemoveTrialController::class)->name('admin.user.membership.remove-trial');
         Route::post('/admin/user/membership/{user}/trial/extend', AdminUserMembershipExtendTrialController::class)->name('admin.user.membership.trial.extend');
         Route::delete('/admin/user/membership/{user}', AdminUserMembershipDeleteController::class)->name('admin.user.membership.destroy');

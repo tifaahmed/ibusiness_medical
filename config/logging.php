@@ -21,6 +21,12 @@ return [
     'default' => env('LOG_CHANNEL', 'stack'),
 
     /*
+    | Debug trail of every mobile-app API call (storage/logs/mobile-api.log).
+    | Off by default — see App\Http\Middleware\LogMobileApiRequests.
+    */
+    'mobile_api_debug' => (bool) env('MOBILE_API_DEBUG', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Deprecations Log Channel
     |--------------------------------------------------------------------------
@@ -135,6 +141,12 @@ return [
             'path' => storage_path('logs/failures.log'),
             'level' => 'debug',
             'formatter' => \Monolog\Formatter\JsonFormatter::class,
+        ],
+
+        'mobile_api' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/mobile-api.log'),
+            'level' => 'info',
         ],
 
         'failures_errors' => [

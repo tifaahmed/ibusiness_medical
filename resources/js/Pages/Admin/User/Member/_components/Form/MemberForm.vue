@@ -47,6 +47,17 @@
                 :exclude-membership-id="editingMembershipId"
                 @released="onPhoneReleased"
               />
+              <div class="mt-2">
+                <FormCheckbox
+                  v-model="memberStore.form.phone_verified"
+                  :label="t.member?.phone_verified || 'Phone verified'"
+                  :error="memberStore.validationErrors?.phone_verified"
+                  data-testid="member-phone-verified"
+                />
+                <p class="text-xs text-white/70 mt-1">
+                  {{ t.member?.phone_verified_help || 'Tick once the phone is confirmed. Changing the phone clears it unless you tick it again.' }}
+                </p>
+              </div>
             </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
