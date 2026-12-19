@@ -60,7 +60,8 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single,failures_errors')),
+            // `failures_errors` is always added: a LOG_STACK in .env must not stop errors reaching failures.log.
+            'channels' => array_values(array_unique([...explode(',', (string) env('LOG_STACK', 'single')), 'failures_errors'])),
             'ignore_exceptions' => false,
         ],
 

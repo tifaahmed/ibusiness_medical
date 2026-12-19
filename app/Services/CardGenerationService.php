@@ -490,6 +490,8 @@ class CardGenerationService
             $qrImage = imagecreatefrompng($qrTempPath);
             @unlink($qrTempPath);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Card QR code could not be drawn.', ['exception' => $e]);
+
             return;
         }
 

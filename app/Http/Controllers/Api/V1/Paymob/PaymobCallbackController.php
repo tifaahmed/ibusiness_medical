@@ -145,6 +145,8 @@ class PaymobCallbackController extends Controller
                 ? $this->applySubscription->handle($order, $transaction, $source, $client->correlationId, $request)
                 : $this->apply->handle($order, $transaction, $source, $client->correlationId, null, $request));
         } catch (Throwable $exception) {
+            Log::error('Paymob '.$source.' result could not be applied.', ['reference' => $transaction->merchantOrderId, 'exception' => $exception]);
+
             return [500, ['ok' => false, 'note' => 'The result could not be applied.']];
         }
 

@@ -122,6 +122,8 @@ class MediaService
             $model->clearMediaCollection($collection);
             return true;
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Image could not be deleted.', ['model' => $model::class, 'collection' => $collection, 'exception' => $e]);
+
             return false;
         }
     }
