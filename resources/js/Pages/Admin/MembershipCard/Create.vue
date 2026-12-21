@@ -66,11 +66,13 @@
               :disabled="busy"
             />
             <p class="mt-1 text-[11px] text-muted-foreground">
-              Group lengths, written the way the result reads — type
+              Group lengths with the separator you want printed between them (dash, space, * …) — type
               <button type="button" class="font-mono underline hover:no-underline cursor-pointer" @click="form.display_groups = '3-3-3'">3-3-3</button>
+              ,
+              <button type="button" class="font-mono underline hover:no-underline cursor-pointer" @click="form.display_groups = '3 3 3'">3 3 3</button>
               or
               <button type="button" class="font-mono underline hover:no-underline cursor-pointer" @click="form.display_groups = '1-3-3-2'">1-3-3-2</button>.
-              Leave empty for no dashes.
+              Leave empty for no grouping.
             </p>
           </div>
           <div>

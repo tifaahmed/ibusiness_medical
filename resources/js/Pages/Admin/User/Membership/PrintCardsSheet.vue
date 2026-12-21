@@ -39,7 +39,7 @@
                 <option v-for="t in templates" :key="t.id" :value="String(t.id)">{{ tplName(t) }}</option>
               </select></label>
             <label class="flex items-center gap-2 text-sm"><input v-model="useOwn" type="checkbox" class="h-5 w-5" data-testid="pcs-use-own" /> Use a member's own design when they have one ({{ ownCount }} here)</label>
-            <label class="block text-xs space-y-1"><span class="block text-muted-foreground">Number grouping printed on the card (optional, e.g. 3-3)</span>
+            <label class="block text-xs space-y-1"><span class="block text-muted-foreground">Number grouping printed on the card (optional, e.g. 3-3 or 3 3 — the separator is printed as typed)</span>
               <input v-model="groups" type="text" maxlength="32" class="h-11 w-40 rounded-md border border-border bg-background px-2 text-base font-mono" data-testid="pcs-groups" /></label>
             <label class="flex items-center gap-2 text-sm"><input v-model="groupOwn" type="checkbox" class="h-5 w-5" data-testid="pcs-group-own" /> Apply the number grouping to a member's own (custom) design too</label>
           </div>

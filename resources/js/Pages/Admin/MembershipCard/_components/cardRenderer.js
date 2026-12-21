@@ -300,7 +300,7 @@ function drawTextField(ctx, field, text) {
   // the field's own, at which those lines also fit the box's HEIGHT (one line is only held to the width, as before). A text with no spaces still shrinks to fit the width, as before.
   const wrap = (px) => {
     ctx.font = fontAt(px);
-    const words = String(text).split(/\s+/).filter(Boolean);
+    const words = String(text).split(/[ \t\r\n]+/).filter(Boolean); // not \s: a non-breaking space keeps a number whole
     const lines = [];
     let cur = '';
     for (const w of words) {
@@ -323,7 +323,8 @@ function drawTextField(ctx, field, text) {
 
   ctx.fillStyle = field.color;
   ctx.textBaseline = 'middle';
-  ctx.direction = field.direction === 'rtl' ? 'rtl' : 'ltr';
+  // A text with no letters (a grouped number) reads left to right even in an rtl box, or '123 456' would print as '456 123'. The box still decides the alignment.
+  ctx.direction = field.direction === 'rtl' && /\p{L}/u.test(String(text)) ? 'rtl' : 'ltr';
 
   let x = field.left;
   if (field.direction === 'center') {
@@ -375,38 +376,47 @@ export function cardBarcodeValue(membership) {
 }
 
 /**
- * Break a number into dash-separated groups for the eye: `groups` is the run
- * of group lengths, written the way the result reads — '3-3-3' turns
- * 123456789 into 123-456-789, '1-3-3-2' into 1-234-567-89.
+ * Break a number into groups for the eye: `groups` is the run of group lengths
+ * with the separators to print between them, written the way the result reads —
+ * '3-3-3' turns 123456789 into 123-456-789, '3 3' turns 123456 into 123 456,
+ * '3*3' into 123*456.
  *
- * Anything left over after the last group stays attached to it, so a number
- * longer than the pattern still prints in full rather than being cut short.
+ * Anything left over after the last group is printed as one more part behind
+ * the last separator, so a longer number still prints in full. A pattern with a
+ * single length ('3') has no separator of its own and uses a dash.
+ *
+ * Spaces come out as non-breaking ones: the card renderer wraps text at plain
+ * spaces, and a number must never break onto a second line.
  */
 export function groupNumber(value, groups) {
   const text = String(value ?? '');
-  const sizes = String(groups ?? '')
-    .split(/[^0-9]+/)
-    .filter(Boolean)
-    .map(Number)
-    .filter((n) => n > 0);
+  // Odd entries of the split are the separators, even ones the lengths.
+  const tokens = String(groups ?? '').trim().split(/([^0-9]+)/);
+  const pattern = [];
+  for (let i = 0; i < tokens.length; i += 2) {
+    const size = Number(tokens[i]);
+    if (size > 0) pattern.push({ size, before: tokens[i - 1] ?? '' });
+  }
 
-  if (text === '' || sizes.length === 0) return text;
+  if (text === '' || pattern.length === 0) return text;
 
-  const parts = [];
+  let out = '';
   let at = 0;
-  for (const size of sizes) {
+  let separator = '-';
+  for (const { size, before } of pattern) {
     if (at >= text.length) break;
-    parts.push(text.slice(at, at + size));
+    if (before) separator = before.replace(/\s/g, '\u00a0');
+    out += (at > 0 ? separator : '') + text.slice(at, at + size);
     at += size;
   }
-  if (at < text.length) parts.push(text.slice(at));
+  if (at < text.length) out += separator + text.slice(at);
 
-  return parts.join('-');
+  return out;
 }
 
 /**
  * The number as the card prints it: the stored number grouped for reading,
- * behind the batch's display prefix. Neither the dashes nor the prefix are
+ * behind the batch's display prefix. Neither the separators nor the prefix are
  * part of the membership number — they exist on the card and nowhere else,
  * which is why the bars keep reading `stored_number`.
  */
