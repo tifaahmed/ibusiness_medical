@@ -295,7 +295,7 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
             <div>
               <FormInput
-                v-model="memberStore.form.membership_number"
+                v-card-number v-model="memberStore.form.membership_number"
                 inputmode="numeric"
                 :label="t.member?.membership_number || 'Membership Number'"
                 :error="memberStore.validationErrors?.membership_number || (duplicateMember ? (t.member?.number_in_use || 'This membership number is already in use.') : '')"

@@ -125,7 +125,7 @@
                 </label>
                 <input
                   type="text"
-                  v-model="membershipNumber"
+                  v-card-number v-model="membershipNumber"
                   :placeholder="t.filter_membership_placeholder || 'Search by number...'"
                   class="placeholder:text-white dark:bg-input/30 border border-border text-foreground flex h-7 sm:h-8 md:h-9 w-full min-w-0 max-w-full rounded-md bg-transparent px-2 sm:px-2.5 md:px-3 py-1 text-xs sm:text-sm shadow-xs transition-all outline-none [color-scheme:dark] focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:bg-secondary/10 box-border"
                 />

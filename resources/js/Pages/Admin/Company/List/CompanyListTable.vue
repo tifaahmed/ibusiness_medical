@@ -257,7 +257,7 @@
           class="h-8 rounded-md border border-border bg-background/10 px-2.5 text-sm text-white placeholder:text-white/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
         <input
-          v-model="memberFilters.membership_number"
+          v-card-number v-model="memberFilters.membership_number"
           @input="handleMemberFilterInput"
           type="text"
           placeholder="Filter by membership #…"

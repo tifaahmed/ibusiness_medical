@@ -577,7 +577,7 @@
             id="membership_number"
             autocomplete="off"
             type="text"
-            v-model="filters.membership_number"
+            v-card-number v-model="filters.membership_number"
             @input="handleMembershipNumberInput"
             @focus="showNumberSuggestions = true"
             @keydown.escape="showNumberSuggestions = false"

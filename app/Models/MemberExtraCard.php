@@ -35,6 +35,12 @@ class MemberExtraCard extends Model
         return [self::STATUS_REQUESTED, self::STATUS_ACTIVE, self::STATUS_CANCELLED];
     }
 
+    /** Stored as digits only, whatever path wrote it. */
+    public function setCardNumberAttribute(mixed $value): void
+    {
+        $this->attributes['card_number'] = $value === null ? null : \App\Support\CardNumber::clean((string) $value);
+    }
+
     protected static function booted(): void
     {
         // An approved physical card always has a soft copy on the member's phone (same number, follows renumbering);

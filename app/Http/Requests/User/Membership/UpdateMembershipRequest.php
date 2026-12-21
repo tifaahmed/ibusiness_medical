@@ -39,7 +39,8 @@ class UpdateMembershipRequest extends FormRequest
             'name' => 'required|string|max:255',
             'email' => ['nullable', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user?->id)],
             'password' => ['nullable', 'confirmed', Password::defaults()],
-            'membership_number' => ['required', 'string', Rule::unique(Membership::class)->ignore($membershipId)],
+            // An old number holding letters may be saved back unchanged; a new one is digits only.
+            'membership_number' => ['required', 'string', Rule::unique(Membership::class)->ignore($membershipId), ...($this->input('membership_number') === $user?->memberships()->value('membership_number') ? [] : ['regex:/^\d{1,20}$/'])],
             'registration_date' => 'nullable|date',
             'expiration_date' => ['required', 'date', $this->expirationDateRule()],
             'is_active' => 'nullable|boolean',

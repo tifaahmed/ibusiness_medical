@@ -565,7 +565,7 @@
               <option value="physical">{{ t.member?.card_physical || 'Physical' }}</option>
               <option value="soft">{{ t.member?.card_soft || 'Soft' }}</option>
             </select>
-            <input :value="c.card_number || ''" dir="ltr" inputmode="numeric" :placeholder="h.number" class="rounded-md border border-border bg-background px-1.5 py-0.5 text-xs w-28" @change="saveExtraCard(c, { card_number: $event.target.value.trim() }, h.id)" />
+            <input v-card-number :value="c.card_number || ''" dir="ltr" inputmode="numeric" :placeholder="h.number" class="rounded-md border border-border bg-background px-1.5 py-0.5 text-xs w-28" @change="saveExtraCard(c, { card_number: $event.target.value.trim() }, h.id)" />
             <button type="button" class="ms-auto text-red-400 hover:underline" @click="removeExtraCard(c.id)">{{ t.member?.remove || 'Remove' }}</button>
           </div>
           <form class="flex flex-wrap items-end gap-2" @submit.prevent="addExtraCard(h.id)">
@@ -573,7 +573,7 @@
               <option value="physical">{{ t.member?.card_physical || 'Physical' }}</option>
               <option value="soft">{{ t.member?.card_soft || 'Soft' }}</option>
             </select>
-            <input v-model="newCard(h.id).card_number" dir="ltr" inputmode="numeric" :placeholder="t.member?.card_number_optional || 'Different number (optional)'" class="rounded-md border border-border bg-background px-2 py-1 text-sm min-w-[10rem] flex-1" />
+            <input v-card-number v-model="newCard(h.id).card_number" dir="ltr" inputmode="numeric" :placeholder="t.member?.card_number_optional || 'Different number (optional)'" class="rounded-md border border-border bg-background px-2 py-1 text-sm min-w-[10rem] flex-1" />
             <input v-model.number="newCard(h.id).quantity" type="number" min="1" max="20" class="rounded-md border border-border bg-background px-2 py-1 text-sm w-20" />
             <button type="submit" class="rounded-md bg-primary px-3 py-1 text-sm text-primary-foreground min-w-[5rem]">{{ t.member?.add || 'Add' }}</button>
           </form>

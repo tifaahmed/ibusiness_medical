@@ -73,7 +73,7 @@ class StoreMembershipRequest extends FormRequest
             'email' => ['nullable', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class.',email'],
             'phone' => ['required', 'string', 'max:20', Rule::unique(User::class, 'phone')->whereNull('deleted_at')],
             'password' => 'nullable|string', // Password is auto-generated, so it's optional
-            'membership_number' => 'nullable|string|unique:'.Membership::class.',membership_number',
+            'membership_number' => 'nullable|string|regex:/^\d{1,20}$/|unique:'.Membership::class.',membership_number',
             'national_id' => ['required', 'string', 'digits:14', Rule::unique(Membership::class, 'national_id')->whereNull('deleted_at')],
             'registration_date' => 'required|date',
             // Expiration Date field hidden from the create/edit UI — no longer required from the admin.

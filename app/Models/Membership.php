@@ -713,6 +713,12 @@ class Membership extends Model implements HasMedia
         }
     }
 
+    /** Stored as digits only, whatever path wrote it (the dash is printed, never saved). */
+    public function setMembershipNumberAttribute(mixed $value): void
+    {
+        $this->attributes['membership_number'] = $value === null ? null : \App\Support\CardNumber::clean((string) $value);
+    }
+
     protected static function boot()
     {
         parent::boot();

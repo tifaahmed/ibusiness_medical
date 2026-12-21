@@ -108,7 +108,7 @@
                 </select>
                 <input v-model.number="moveForm(member.id).amount" type="number" min="0" step="0.01" :placeholder="t.loyalty?.move_amount || 'Amount'" class="h-8 w-28 rounded-md border border-border bg-background px-2 text-sm" dir="ltr" required />
                 <input v-model="moveForm(member.id).to_phone" type="text" maxlength="20" :placeholder="t.loyalty?.to_phone || 'Receiver phone'" class="h-8 w-40 rounded-md border border-border bg-background px-2 text-sm" dir="ltr" />
-                <input v-model="moveForm(member.id).to_card" type="text" maxlength="32" :placeholder="t.loyalty?.to_card || 'or card number'" class="h-8 w-36 rounded-md border border-border bg-background px-2 text-sm" dir="ltr" />
+                <input v-card-number v-model="moveForm(member.id).to_card" type="text" maxlength="32" :placeholder="t.loyalty?.to_card || 'or card number'" class="h-8 w-36 rounded-md border border-border bg-background px-2 text-sm" dir="ltr" />
                 <input v-model="moveForm(member.id).note" type="text" maxlength="255" required :placeholder="t.loyalty?.wallet_note || 'Reason (kept in the log with your name)'" class="h-8 w-56 rounded-md border border-border bg-background px-2 text-sm" />
                 <button type="submit" :disabled="moveForm(member.id).processing" class="h-8 rounded-md bg-violet-600 px-3 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50 cursor-pointer">{{ t.loyalty?.move_to_member || 'Send to member' }}</button>
               </form>

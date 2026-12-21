@@ -181,7 +181,7 @@
                   <td class="px-2 py-1"><input v-model="row.parsed.name" :class="inputCls(row.errors?.name)" /></td>
                   <td class="px-2 py-1"><input v-model="row.parsed.email" :class="inputCls(row.errors?.email)" /></td>
                   <td class="px-2 py-1"><input v-model="row.parsed.phone" :class="inputCls()" /></td>
-                  <td class="px-2 py-1"><input v-model="row.parsed.membership_number" :class="inputCls(row.errors?.membership_number)" /></td>
+                  <td class="px-2 py-1"><input v-card-number v-model="row.parsed.membership_number" :class="inputCls(row.errors?.membership_number)" /></td>
                   <td class="px-2 py-1 text-center"><input type="checkbox" v-model="row.parsed.is_active" /></td>
                   <td class="px-2 py-1 text-center"><input type="checkbox" v-model="row.parsed.is_visible" /></td>
                   <td class="px-2 py-1"><input v-model="row.parsed.job_title" :class="inputCls()" /></td>

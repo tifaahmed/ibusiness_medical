@@ -92,7 +92,7 @@
             dir="ltr"
           />
           <FormInput
-            v-model="form.membership_number"
+            v-card-number v-model="form.membership_number"
             :label="t.order?.membership_number || 'Membership No.'"
             :error="errorFor('membership_number')"
           />

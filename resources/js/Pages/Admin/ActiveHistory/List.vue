@@ -67,7 +67,7 @@
                 <label data-slot="label" class="flex items-center gap-1.5 sm:gap-2 text-xs leading-none font-medium select-none w-full ltr:justify-start rtl:justify-end ltr:text-left rtl:text-right mb-1" for="membership_number">
                   Membership No.
                 </label>
-                <input id="membership_number" v-model="filters.membership_number" @input="handleMembershipNumberInput" type="text" placeholder="Search by number..."
+                <input id="membership_number" v-card-number v-model="filters.membership_number" @input="handleMembershipNumberInput" type="text" placeholder="Search by number..."
                   class="placeholder:text-white dark:bg-input/30 border border-border text-foreground flex h-7 sm:h-8 md:h-9 w-full min-w-0 max-w-full rounded-md bg-transparent px-2 sm:px-2.5 md:px-3 py-1 text-xs sm:text-sm shadow-xs transition-all outline-none [color-scheme:dark] focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] box-border" />
               </div>
 

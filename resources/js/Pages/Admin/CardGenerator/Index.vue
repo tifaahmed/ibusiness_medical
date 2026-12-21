@@ -25,7 +25,7 @@
 
           <div>
             <label class="block text-xs font-medium mb-1">{{ t.field_membership_number || 'Membership number' }}</label>
-            <input v-model="values.membership_number" type="text" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" :disabled="busy" />
+            <input v-card-number v-model="values.membership_number" type="text" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" :disabled="busy" />
             <button
               v-if="numberChanged"
               type="button"

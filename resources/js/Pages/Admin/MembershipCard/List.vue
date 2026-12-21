@@ -44,7 +44,7 @@
           </label>
           <input
             id="filter-membership-number"
-            v-model="membershipNumber"
+            v-card-number v-model="membershipNumber"
             type="text"
             :placeholder="t.filter?.placeholder || 'e.g. MEM-1010 (matches any batch containing this number)'"
             class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono placeholder:text-white"

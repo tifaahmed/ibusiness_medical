@@ -33,7 +33,7 @@ class AdminUserMembershipImportCommitController extends BaseController
             'rows.*.name' => ['required', 'string', 'max:255'],
             'rows.*.email' => ['nullable', 'email', 'max:255'],
             'rows.*.phone' => ['nullable', 'string', 'max:50'],
-            'rows.*.membership_number' => ['required', 'string', 'max:255'],
+            'rows.*.membership_number' => ['required', 'string', 'regex:/^\d{1,20}$/'],
             'rows.*.is_active' => ['nullable', 'boolean'],
             'rows.*.is_visible' => ['nullable', 'boolean'],
             'rows.*.job_title' => ['nullable', 'string', 'max:255'],

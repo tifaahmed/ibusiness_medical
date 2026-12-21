@@ -2,6 +2,7 @@ import './bootstrap';
 import '../css/app.css';
 
 import { createApp, h } from 'vue';
+import { cardNumber } from './directives/cardNumber';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
@@ -74,6 +75,7 @@ createInertiaApp({
         app.use(plugin);
         app.use(pinia);
         app.use(ZiggyVue);
+        app.directive('card-number', cardNumber);
         
         // Toast notifications. Without this the notification composable falls
         // back to console logs, so nothing reaches the screen.

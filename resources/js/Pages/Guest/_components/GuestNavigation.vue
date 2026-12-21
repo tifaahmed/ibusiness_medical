@@ -229,7 +229,7 @@
             </label>
             <input
               id="navCardNumber"
-              v-model="memberCardNumber"
+              v-card-number v-model="memberCardNumber"
               type="text"
               :placeholder="memberCardT.placeholder || 'Enter your card number'"
               class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#B89B6A] focus:border-transparent outline-none transition-all"

@@ -28,7 +28,7 @@ class AdminMemberExtraCardController extends BaseController
         $data = $request->validate([
             'membership_id' => ['required', 'integer', 'exists:memberships,id'],
             'kind' => ['required', 'in:'.implode(',', MemberExtraCard::kinds())],
-            'card_number' => ['nullable', 'string', 'max:64'],
+            'card_number' => ['nullable', 'string', 'regex:/^\d{1,20}$/'],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:20'],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
@@ -76,7 +76,8 @@ class AdminMemberExtraCardController extends BaseController
 
         $data = $request->validate([
             'kind' => ['required', 'in:'.implode(',', MemberExtraCard::kinds())],
-            'card_number' => ['nullable', 'string', 'max:64'],
+            // An old number holding letters may be saved back unchanged; a new one is digits only.
+            'card_number' => ['nullable', 'string', 'max:64', ...($request->input('card_number') === $extra->card_number ? [] : ['regex:/^\d{1,20}$/'])],
             'status' => ['nullable', 'in:'.implode(',', MemberExtraCard::statuses())],
             'note' => ['nullable', 'string', 'max:500'],
         ]);

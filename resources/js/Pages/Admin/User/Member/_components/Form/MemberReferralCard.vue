@@ -19,7 +19,7 @@
     <form v-else class="px-6 space-y-3" @submit.prevent="check">
       <p class="text-xs text-muted-foreground">{{ t.referral_hint || 'Enter the card number of the member who brought this member. It can be done once only; that member gets the signup bonus in their wallet.' }}</p>
       <div class="flex flex-wrap items-end gap-3">
-        <input v-model.trim="number" type="text" maxlength="32" required dir="ltr" data-testid="referral-number" :placeholder="t.referral_card_number || 'Referrer card number'" class="h-9 w-56 rounded-md border border-border bg-background px-2 text-sm" />
+        <input v-card-number v-model.trim="number" type="text" maxlength="32" required dir="ltr" data-testid="referral-number" :placeholder="t.referral_card_number || 'Referrer card number'" class="h-9 w-56 rounded-md border border-border bg-background px-2 text-sm" />
         <button type="submit" :disabled="busy" data-testid="referral-check" class="h-9 min-w-[7rem] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{{ t.referral_check || 'Check' }}</button>
       </div>
       <p v-if="error" class="text-xs value-negative" data-testid="referral-error">{{ error }}</p>

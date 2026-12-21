@@ -4,7 +4,7 @@
     <legend class="px-1 text-sm font-semibold text-white">{{ t.member?.relative_card_and_fee || 'Card and fee' }}</legend>
     <div>
       <FormInput
-        v-model="form.membership_number"
+        v-card-number v-model="form.membership_number"
         :label="t.member?.membership_number || 'Membership number'"
         inputmode="numeric"
         maxlength="20"
