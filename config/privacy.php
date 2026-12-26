@@ -20,5 +20,9 @@ return [
     /* Recording a usage on a card: authorized providers only. */
     'usage_needs_provider' => (bool) env('USAGE_NEEDS_PROVIDER', true),
 
+    /* How long an erased phone's hash is kept (months), and the key it is made with (empty = APP_KEY). */
+    'erased_phone_months' => (int) env('ERASED_PHONE_MONTHS', 24),
+    'erased_phone_key' => env('ERASED_PHONE_KEY'),
+
     'prune_logs' => (bool) env('PRIVACY_PRUNE_LOGS', false),
 ];
