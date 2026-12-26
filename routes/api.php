@@ -425,8 +425,8 @@ Route::prefix('v1')
         Route::get('/memberships/{membership}/card/back', [V1MembershipCardController::class, 'showBack'])->name('membership.card.showBack')->middleware(['throttle:60,1,api.membership.card.showBack', \App\Http\Middleware\ThrottleCardGuessing::class]);
         Route::get('/memberships/{membership}/card/url', [V1MembershipCardController::class, 'url'])->name('membership.card.url')->middleware(['throttle:60,1,api.membership.card.url', \App\Http\Middleware\ThrottleCardGuessing::class]);
 
-        Route::get('/memberships/{membership}/usage/options', [V1MembershipUsageController::class, 'options'])->name('membership.usage.options')->middleware(['throttle:30,1,api.membership.usage.options', \App\Http\Middleware\ThrottleCardGuessing::class]);
-        Route::post('/memberships/{membership}/usage', [V1MembershipUsageController::class, 'store'])->name('membership.usage.store')->middleware(['throttle:10,1,api.membership.usage.store', \App\Http\Middleware\ThrottleCardGuessing::class]);
+        Route::get('/memberships/{membership}/usage/options', [V1MembershipUsageController::class, 'options'])->name('membership.usage.options')->middleware(['throttle:30,1,api.membership.usage.options', \App\Http\Middleware\ThrottleCardGuessing::class, \App\Http\Middleware\EnsureUsageProvider::class]);
+        Route::post('/memberships/{membership}/usage', [V1MembershipUsageController::class, 'store'])->name('membership.usage.store')->middleware(['throttle:10,1,api.membership.usage.store', \App\Http\Middleware\ThrottleCardGuessing::class, \App\Http\Middleware\EnsureUsageProvider::class]);
 
         Route::post('/contact-messages', [ContactMessageController::class, 'store'])->name('contact-messages.store');
 

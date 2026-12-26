@@ -53,6 +53,7 @@
             {{ locale === 'ar' ? 'EN' : 'عربي' }}
           </button>
           <Link
+            v-if="$page.props.canRecordUsage"
             :href="route('guest.membership-usage.create', membership.slug)"
             class="shrink-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-md text-xs sm:text-sm font-medium transition-all bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 h-8 sm:h-10 px-3 sm:px-4 py-1.5 sm:py-2"
           >

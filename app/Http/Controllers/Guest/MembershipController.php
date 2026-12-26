@@ -67,6 +67,7 @@ class MembershipController extends BaseController
             'membership' => \App\Support\CardViewer::redact((new MembershipResource($membershipModel))->resolve($request)),
             'cardTemplates' => $this->cardTemplatesByStatus(),
             // False = the admin switched the back off on this member's design: the page shows the front only.
+            'canRecordUsage' => \App\Http\Middleware\EnsureUsageProvider::allows($request),
             'cardHasBack' => \App\Services\CardGenerationService::hasBackFor($membershipModel),
         ]);
     }

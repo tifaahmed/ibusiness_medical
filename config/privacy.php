@@ -17,5 +17,8 @@ return [
     /* The printable invoice opens only from a link the system itself handed out (or for signed-in staff). */
     'invoice_signed_links' => (bool) env('INVOICE_SIGNED_LINKS', true),
 
+    /* Recording a usage on a card: authorized providers only. */
+    'usage_needs_provider' => (bool) env('USAGE_NEEDS_PROVIDER', true),
+
     'prune_logs' => (bool) env('PRIVACY_PRUNE_LOGS', false),
 ];

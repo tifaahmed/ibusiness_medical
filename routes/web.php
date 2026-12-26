@@ -330,8 +330,8 @@ Route::post('/membership/lookup', [MembershipController::class, 'lookup'])->name
 Route::get('/card-back/{cardTemplate}.png', \App\Http\Controllers\CardTemplateBackImageController::class)->name('card-template.back');
 Route::get('/membership/{membership}', [MembershipController::class, 'show'])->name('guest.membership.show');
 Route::post('/membership/{membership}/subscribe', [MembershipController::class, 'subscribe'])->middleware('throttle:10,1,web.guest.membership.subscribe')->name('guest.membership.subscribe');
-Route::get('/membership/{membership}/usage/create', GuestMembershipUsageCreateController::class)->name('guest.membership-usage.create');
-Route::post('/membership/{membership}/usage', GuestMembershipUsageStoreController::class)->name('guest.membership-usage.store');
+Route::get('/membership/{membership}/usage/create', GuestMembershipUsageCreateController::class)->name('guest.membership-usage.create')->middleware(\App\Http\Middleware\EnsureUsageProvider::class);
+Route::post('/membership/{membership}/usage', GuestMembershipUsageStoreController::class)->name('guest.membership-usage.store')->middleware(\App\Http\Middleware\EnsureUsageProvider::class);
 
 // Override Jetstream's profile.show route to require the `manage profile`
 // permission. Loaded after the Jetstream service provider so this binding wins.
