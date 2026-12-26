@@ -33,8 +33,8 @@ class ClientErrorController extends Controller
 
         try {
             $log = ClientErrorLog::create([
-                ...$validator->validated(),
-                'ip_address' => $request->ip(),
+                ...\App\Support\PiiMask::value($validator->validated()),
+                'ip_address' => \App\Support\PiiMask::ip($request->ip()),
                 'user_agent' => $request->userAgent(),
             ]);
 

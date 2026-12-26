@@ -8,4 +8,6 @@ return [
     /* Fixed login codes (per member, or the global one while SMS is off) work only for the demo review accounts. */
     'fixed_codes_demo_only' => (bool) env('OTP_FIXED_CODES_DEMO_ONLY', env('APP_ENV') === 'production'),
     'demo_review_phones' => array_values(array_filter(array_map('trim', explode(',', (string) env('DEMO_REVIEW_PHONES', ''))))),
+    /* Daily retention job (`privacy:prune-logs`). It deletes and masks for good: off until a backup exists and it is wanted. */
+    'prune_logs' => (bool) env('PRIVACY_PRUNE_LOGS', false),
 ];

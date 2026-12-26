@@ -43,8 +43,12 @@ class ShowFailures extends Command
         $groups = [];
         $total = 0;
 
-        if (is_file($path)) {
-            $handle = fopen($path, 'r');
+        // The old single file (kept as it is) and the daily ones that replaced it.
+        foreach (array_merge([$path], glob(storage_path('logs/failures-*.log')) ?: []) as $file) {
+            if (! is_file($file)) {
+                continue;
+            }
+            $handle = fopen($file, 'r');
             while (($line = fgets($handle)) !== false) {
                 $entry = json_decode($line, true);
                 if (! is_array($entry) || ! isset($entry['datetime'])) {
