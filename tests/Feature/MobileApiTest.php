@@ -273,7 +273,8 @@ class MobileApiTest extends TestCase
         $response = $this->getJson("/api/v1/mobile/card/{$membership->membership_number}")->assertOk();
 
         $response->assertJsonPath('number', $membership->membership_number);
-        $response->assertJsonPath('holder', 'Sara Ali');
+        $response->assertJsonPath('holder', '');
+        $this->assertStringNotContainsString('Sara', $response->getContent());
         $response->assertJsonStructure(['number', 'active', 'valid_from', 'valid_to', 'holder', 'members']);
         $this->assertStringNotContainsString('sara@example.test', $response->getContent());
         $this->assertStringNotContainsString('01012345678', $response->getContent());

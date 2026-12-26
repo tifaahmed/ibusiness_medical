@@ -50,8 +50,23 @@ class MembershipController extends Controller
             })
             ->firstOrFail();
 
-        return response()->json([
-            'membership' => (new MembershipResource($membershipModel))->toArray($request),
-        ]);
+        $data = (new MembershipResource($membershipModel))->resolve($request);
+
+        if (! \App\Support\CardViewer::isFamily($request, $membershipModel)) {
+            // Anyone can type a card number: answer validity, plan and expiry, never the person.
+            $data = array_merge($data, [
+                'job_title' => null,
+                'company_name' => null,
+                'user' => ['id' => null, 'name' => '', 'email' => null, 'phone' => null, 'avatar_url' => null],
+                'family_members' => [],
+                'total_paid' => 0,
+                'usages' => [],
+                'partner' => null,
+                'card_layouts' => [],
+                'card_url' => null,
+            ]);
+        }
+
+        return response()->json(['membership' => $data])->header('Cache-Control', 'private, no-store');
     }
 }
