@@ -14,6 +14,14 @@ class OrderOwnerAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // These cover ordering itself, as old app builds call it; GuestOrderAccessTest covers the phone rule.
+        config(['privacy.guest_orders_need_phone' => false]);
+    }
+
     private function order(?User $owner, array $extra = []): Order
     {
         return Order::create($extra + [

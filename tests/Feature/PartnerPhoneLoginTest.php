@@ -30,6 +30,9 @@ class PartnerPhoneLoginTest extends TestCase
     {
         parent::setUp();
 
+        // These cover the answers old builds got; PhoneCheckNeutralTest covers the neutral one.
+        config(['privacy.phone_check_neutral' => false]);
+
         config(['services.partner_api.key' => 'partner-test-key']);
 
         /*

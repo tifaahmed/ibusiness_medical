@@ -24,6 +24,9 @@ class MobileApiTest extends TestCase
     {
         parent::setUp();
 
+        // These cover ordering itself, as old app builds call it; GuestOrderAccessTest covers the phone rule.
+        config(['privacy.guest_orders_need_phone' => false]);
+
         $this->showAllPaymentMethods();
     }
 

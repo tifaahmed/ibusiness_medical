@@ -77,7 +77,10 @@ class RelativeUpgradeTest extends TestCase
             ->assertJsonPath('data.role', 'primary')
             ->assertJsonPath('data.can_add_relatives', true)
             ->assertJsonPath('data.current.0.is_me', true)
-            ->assertJsonPath('data.former.0.membership_number', $primary->membership_number);
+            // A card someone left shows names only (owner 2026-12-26).
+            ->assertJsonPath('data.former.0.membership_number', '')
+            ->assertJsonPath('data.former.0.phone', null)
+            ->assertJsonPath('data.former.0.name', $primary->user->name);
         $this->assertCount(1, $this->getJson('/api/v1/family/overview')->json('data.current'));
         $this->assertCount(2, $this->getJson('/api/v1/family/overview')->json('data.former')); // the old head + the son
     }

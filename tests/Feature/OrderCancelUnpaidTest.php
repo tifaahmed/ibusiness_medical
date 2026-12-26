@@ -21,6 +21,9 @@ class OrderCancelUnpaidTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // These cover ordering itself, as old app builds call it; GuestOrderAccessTest covers the phone rule.
+        config(['privacy.guest_orders_need_phone' => false]);
         $this->showAllPaymentMethods();
         config(['services.partner_api.key' => 'partner-test-key']);
         SiteSettings::put(ShopDelivery::COST, 20, Setting::TYPE_NUMBER);
