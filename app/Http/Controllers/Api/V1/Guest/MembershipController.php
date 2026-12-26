@@ -55,6 +55,8 @@ class MembershipController extends Controller
         if (! \App\Support\CardViewer::isFamily($request, $membershipModel)) {
             // Anyone can type a card number: answer validity, plan and expiry, never the person.
             $data = \App\Support\CardViewer::redact($data);
+        } else {
+            $data = \App\Support\FamilyPrivacy::forLookup($data, $request->user('sanctum'), $membershipModel);
         }
 
         return response()->json(['membership' => $data])->header('Cache-Control', 'private, no-store');

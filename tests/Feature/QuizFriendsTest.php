@@ -37,9 +37,9 @@ class QuizFriendsTest extends TestCase
             ->assertOk()->json('data.friends');
 
         $this->assertSame([
-            ['rank' => 1, 'phone' => '+20 102 222 2222', 'name' => 'Omar H.', 'points' => 200, 'me' => false],
-            ['rank' => 2, 'phone' => null, 'name' => 'Mona A.', 'points' => 50, 'me' => true],
-            ['rank' => 3, 'phone' => '01033333333', 'name' => 'Sara A.', 'points' => 10, 'me' => false],
+            ['rank' => 1, 'phone' => '+20 102 222 2222', 'name' => 'O••••', 'points' => 200, 'me' => false],
+            ['rank' => 2, 'phone' => null, 'name' => 'M••••', 'points' => 50, 'me' => true],
+            ['rank' => 3, 'phone' => '01033333333', 'name' => 'S••••', 'points' => 10, 'me' => false],
         ], $rows);
     }
 
@@ -63,8 +63,8 @@ class QuizFriendsTest extends TestCase
 
         $rows = $this->postJson('/api/v1/loyalty/friends', ['hashes' => [$h('+201022222222'), $h('+201099999999')]])->assertOk()->json('data.friends');
         $this->assertSame([
-            ['rank' => 1, 'phone' => $h('+201022222222'), 'name' => 'Omar H.', 'points' => 200, 'me' => false],
-            ['rank' => 2, 'phone' => null, 'name' => 'Mona A.', 'points' => 50, 'me' => true],
+            ['rank' => 1, 'phone' => $h('+201022222222'), 'name' => 'O••••', 'points' => 200, 'me' => false],
+            ['rank' => 2, 'phone' => null, 'name' => 'M••••', 'points' => 50, 'me' => true],
         ], $rows);
     }
 }

@@ -56,6 +56,20 @@ class MembershipController extends Controller
         // The website shows this page to anyone: the person is answered only when it forwards a family member's sign-in.
         if (! \App\Support\CardViewer::isFamily($request, $membership)) {
             $data = array_merge($data, ['member' => null, 'family_members' => [], 'addresses' => [], 'job_title' => null, 'company_name' => null]);
+        } else {
+            $head = $membership->parent_membership_id ? $membership->parent : $membership;
+            $role = \App\Support\FamilyPrivacy::role($request->user('sanctum'), $head);
+
+            if ($role !== \App\Support\FamilyPrivacy::OWNER) {
+                // Birth dates are the owner's to see; a waiting relative gets the owner's name only.
+                $data['family_members'] = $role === \App\Support\FamilyPrivacy::WAITING
+                    ? []
+                    : collect($data['family_members'])->map(fn (array $p) => array_merge($p, ['date_of_birth' => null]))->all();
+                $data['addresses'] = [];
+                if ($role === \App\Support\FamilyPrivacy::WAITING && isset($data['member']['name'])) {
+                    $data['member'] = array_merge(array_fill_keys(array_keys($data['member']), null), ['name' => $data['member']['name']]);
+                }
+            }
         }
 
         return response()->json(['data' => $data])->header('Cache-Control', 'private, no-store');

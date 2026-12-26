@@ -32,7 +32,10 @@ class CardController extends Controller
         // Names only for a signed-in member of this family card (see CardViewer).
         $family = \App\Support\CardViewer::isFamily($request, $membership);
 
-        $members = ! $family ? [] : $membership->relatives()
+        $head = $membership->parent_membership_id ? $membership->parent : $membership;
+        $waiting = \App\Support\FamilyPrivacy::role($request->user('sanctum'), $head) === \App\Support\FamilyPrivacy::WAITING;
+
+        $members = ! $family || $waiting ? [] : $membership->relatives()
             ->with('user:id,name')
             ->where('is_active', true)
             ->orderBy('created_at')

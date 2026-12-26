@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LoyaltyTransaction;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\FamilyPrivacy;
 use App\Services\Loyalty\QuizBadges;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,11 +37,64 @@ class FamilyOverviewController extends Controller
 
         return response()->json(['data' => [
             'role' => $isRelative ? 'relative' : 'primary',
-            'current' => $this->group($headId, $me),
+            'current' => $this->seenBy($this->group($headId, $me), $me),
             // The old family stays visible after paying: the card the member came from and the people still on it.
-            'former' => $me->former_parent_membership_id ? $this->group((int) $me->former_parent_membership_id, $me) : [],
+            'former' => $me->former_parent_membership_id ? $this->namesOnly($this->group((int) $me->former_parent_membership_id, $me)) : [],
             'can_add_relatives' => ! $isRelative,
         ]]);
+    }
+
+    /**
+     * The owner sees the whole card. A relative sees the owner's phone, their own, the rest masked, and only their own
+     * points. A relative still waiting or refused sees themselves and the owner's name.
+     *
+     * @param  list<array<string, mixed>>  $people
+     * @return list<array<string, mixed>>
+     */
+    private function seenBy(array $people, Membership $me): array
+    {
+        if (! $me->isRelative()) {
+            return $people;
+        }
+
+        if (in_array($me->approval_status, ['pending', 'rejected'], true)) {
+            return array_values(array_map(
+                fn (array $p) => $p['is_me'] ? $p : $this->nameOnly($p),
+                array_filter($people, fn (array $p) => $p['is_me'] || $p['is_primary']),
+            ));
+        }
+
+        return array_map(function (array $p) {
+            if ($p['is_me']) {
+                return $p;
+            }
+
+            return array_merge($p, ['points' => 0, 'phone' => $p['is_primary'] ? $p['phone'] : FamilyPrivacy::mask($p['phone'])]);
+        }, $people);
+    }
+
+    /**
+     * A card someone left: who is on it, and nothing else.
+     *
+     * @param  list<array<string, mixed>>  $people
+     * @return list<array<string, mixed>>
+     */
+    private function namesOnly(array $people): array
+    {
+        return array_map(fn (array $p) => $p['is_me'] ? $p : $this->nameOnly($p), $people);
+    }
+
+    /**
+     * @param  array<string, mixed>  $p
+     * @return array<string, mixed> the same keys, so older apps keep drawing the row
+     */
+    private function nameOnly(array $p): array
+    {
+        return array_merge($p, [
+            'phone' => null, 'phone_verified' => false, 'avatar_url' => null, 'membership_number' => '', 'points' => 0, 'badges' => [],
+            'national_id' => null, 'date_of_birth' => null, 'state' => null, 'is_trial' => false, 'expires_on' => null,
+            'approval_status' => null, 'rejection_reason' => null, 'fee_type' => null, 'card_has_back' => false,
+        ]);
     }
 
     /** @return list<array<string, mixed>> the primary holder first, then the relatives */

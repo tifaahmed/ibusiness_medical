@@ -32,7 +32,7 @@ class QuizLeaderboardTest extends TestCase
         $top = $this->getJson('/api/v1/mobile/loyalty/leaderboard')->assertOk()->json('data.top');
 
         $this->assertSame([1, 2, 2, 4], array_column($top, 'rank'));
-        $this->assertSame('محمد ع.', $top[0]['name']);
+        $this->assertSame('م••••', $top[0]['name']);
         $this->assertSame(300, $top[0]['points']);
     }
 
@@ -47,7 +47,7 @@ class QuizLeaderboardTest extends TestCase
         Sanctum::actingAs($first);
         $response = $this->getJson('/api/v1/mobile/loyalty/leaderboard')->assertOk();
 
-        $this->assertSame('منى ع.', $response->json('data.top.0.name'));
+        $this->assertSame('م••••', $response->json('data.top.0.name'));
         $this->assertSame(2, $response->json('data.me.rank'));
         $this->assertSame(50, $response->json('data.me.points'));
         $this->assertTrue($response->json('data.top.1.me'));
