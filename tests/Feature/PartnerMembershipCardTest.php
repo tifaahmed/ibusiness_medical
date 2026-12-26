@@ -38,6 +38,7 @@ class PartnerMembershipCardTest extends TestCase
         Storage::fake('public');
 
         $membership = Membership::factory()->create(['is_visible' => true]);
+        \Laravel\Sanctum\Sanctum::actingAs($membership->user);
 
         $response = $this->withHeader('X-Api-Key', 'partner-test-key')
             ->get("/api/v1/partner/memberships/{$membership->slug}/card");
@@ -55,6 +56,7 @@ class PartnerMembershipCardTest extends TestCase
         Storage::fake('public');
 
         $membership = Membership::factory()->create(['is_visible' => true]);
+        \Laravel\Sanctum\Sanctum::actingAs($membership->user);
 
         /*
          * Stand in for the admin having generated a card from a layout they
@@ -83,6 +85,7 @@ class PartnerMembershipCardTest extends TestCase
         Storage::fake('public');
 
         $membership = Membership::factory()->create(['is_visible' => true]);
+        \Laravel\Sanctum\Sanctum::actingAs($membership->user);
 
         $this->withHeader('X-Api-Key', 'partner-test-key')
             ->get("/api/v1/partner/memberships/{$membership->membership_number}/card")
@@ -95,5 +98,15 @@ class PartnerMembershipCardTest extends TestCase
         $this->withHeader('X-Api-Key', 'partner-test-key')
             ->getJson('/api/v1/partner/memberships/nope/card')
             ->assertNotFound();
+    }
+
+    /** @test */
+    public function the_shared_key_alone_does_not_open_a_members_card(): void
+    {
+        $membership = Membership::factory()->create(['is_visible' => true]);
+
+        $this->withHeader('X-Api-Key', 'partner-test-key')
+            ->get("/api/v1/partner/memberships/{$membership->slug}/card")
+            ->assertForbidden();
     }
 }

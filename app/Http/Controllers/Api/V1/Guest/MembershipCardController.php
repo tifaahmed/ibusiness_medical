@@ -39,6 +39,8 @@ class MembershipCardController extends Controller
             })
             ->firstOrFail();
 
+        $this->assertMaySee($request, $membershipModel);
+
         $mode = in_array($request->input('mode'), ['full', 'minimal']) ? $request->input('mode') : 'full';
         // A member whose card has a SOFT design is shown that one for the usual `full` request.
         $mode = CardGenerationService::customerMode($membershipModel, $mode);
@@ -106,6 +108,8 @@ class MembershipCardController extends Controller
             })
             ->firstOrFail();
 
+        $this->assertMaySee($request, $membershipModel);
+
         $mode = in_array($request->input('mode'), ['full', 'minimal']) ? $request->input('mode') : 'full';
         // A member whose card has a SOFT design is shown that one for the usual `full` request.
         $mode = CardGenerationService::customerMode($membershipModel, $mode);
@@ -154,6 +158,8 @@ class MembershipCardController extends Controller
             })
             ->firstOrFail();
 
+        $this->assertMaySee($request, $membershipModel);
+
         $mode = in_array($request->input('mode'), ['full', 'minimal']) ? $request->input('mode') : 'full';
         // A member whose card has a SOFT design is shown that one for the usual `full` request.
         $mode = CardGenerationService::customerMode($membershipModel, $mode);
@@ -185,5 +191,11 @@ class MembershipCardController extends Controller
             'mode' => $mode,
             'has_back' => CardGenerationService::hasBackFor($membershipModel, $mode),
         ]);
+    }
+
+    /** The artwork carries the holder's name, so a card number alone is not enough (`privacy.card_images_family_only`). */
+    private function assertMaySee(Request $request, Membership $membership): void
+    {
+        abort_if(config('privacy.card_images_family_only') && ! \App\Support\CardViewer::isFamily($request, $membership), 403, 'Sign in to see this card.');
     }
 }

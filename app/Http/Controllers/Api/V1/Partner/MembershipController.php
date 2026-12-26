@@ -51,8 +51,13 @@ class MembershipController extends Controller
             ], Response::HTTP_NOT_FOUND);
         }
 
-        return response()->json([
-            'data' => (new PartnerMembershipResource($membership))->toArray($request),
-        ]);
+        $data = (new PartnerMembershipResource($membership))->resolve($request);
+
+        // The website shows this page to anyone: the person is answered only when it forwards a family member's sign-in.
+        if (! \App\Support\CardViewer::isFamily($request, $membership)) {
+            $data = array_merge($data, ['member' => null, 'family_members' => [], 'addresses' => [], 'job_title' => null, 'company_name' => null]);
+        }
+
+        return response()->json(['data' => $data])->header('Cache-Control', 'private, no-store');
     }
 }

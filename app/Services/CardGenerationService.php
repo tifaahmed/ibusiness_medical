@@ -275,7 +275,8 @@ class CardGenerationService
             $this->drawTextField($image, $fields[$key], $text, $width);
         }
 
-        $filename = 'cards/card-'.$membership->id.'-'.time().'.png';
+        // Unguessable: the public disk is served directly, past the sign-in check on the card routes.
+        $filename = 'cards/card-'.$membership->id.'-'.\Illuminate\Support\Str::random(32).'.png';
         $storagePath = Storage::disk('public')->path($filename);
         $dir = dirname($storagePath);
         if (! is_dir($dir)) {
@@ -909,7 +910,7 @@ class CardGenerationService
             return null;
         }
 
-        $filename = 'cards/card-'.$membership->id.'-back-'.time().'.png';
+        $filename = 'cards/card-'.$membership->id.'-back-'.\Illuminate\Support\Str::random(32).'.png';
         $destPath = Storage::disk('public')->path($filename);
         $dir = dirname($destPath);
         if (! is_dir($dir)) {

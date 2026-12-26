@@ -63,7 +63,8 @@ class MembershipController extends BaseController
             ->firstOrFail();
 
         return Inertia::render('Guest/Membership', [
-            'membership' => (new MembershipResource($membershipModel))->toArray($request),
+            // A public page reached by a short number or a printed QR: validity, plan and expiry only.
+            'membership' => \App\Support\CardViewer::redact((new MembershipResource($membershipModel))->resolve($request)),
             'cardTemplates' => $this->cardTemplatesByStatus(),
             // False = the admin switched the back off on this member's design: the page shows the front only.
             'cardHasBack' => \App\Services\CardGenerationService::hasBackFor($membershipModel),

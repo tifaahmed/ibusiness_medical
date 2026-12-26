@@ -122,7 +122,7 @@
 
         <!-- Compact member info grid -->
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          <div>
+          <div v-if="membership.user?.name">
             <label class="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase">{{ t.member_name || 'Name' }}</label>
             <p class="text-sm sm:text-base font-bold text-card-foreground mt-0.5 truncate">{{ membership.user?.name || 'N/A' }}</p>
             <p v-if="membership.job_title" class="text-[10px] sm:text-xs text-muted-foreground truncate">{{ membership.job_title }}</p>

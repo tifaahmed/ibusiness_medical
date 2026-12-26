@@ -226,7 +226,7 @@ Route::prefix('v1')
                 ->middleware('throttle:10,1,api.auth.otp.request')
                 ->name('auth.otp.request');
             Route::post('/auth/phone-check', [V1PartnerOtpAuthController::class, 'lookup'])
-                ->middleware('throttle:20,1,api.auth.phone.check')
+                ->middleware(['throttle:6,1,api.auth.phone.check', 'throttle:60,60,api.auth.phone.check.hour'])
                 ->name('auth.phone.check');
             Route::post('/auth/otp/verify', [V1PartnerOtpAuthController::class, 'verify'])
                 ->middleware('throttle:10,1,api.auth.otp.verify')
@@ -239,7 +239,7 @@ Route::prefix('v1')
                 ->middleware('throttle:10,1,api.auth.card.otp')->name('auth.card.otp');
             /* The masked phone ON a card (last 4 digits only), BEFORE any code is texted, so the holder can check it is theirs. Sends nothing. */
             Route::post('/auth/card/phone-hint', [V1MobileCardLoginController::class, 'phoneHint'])
-                ->middleware('throttle:10,1,api.auth.card.hint')->name('auth.card.hint');
+                ->middleware(['throttle:5,1,api.auth.card.hint', 'throttle:30,60,api.auth.card.hint.hour'])->name('auth.card.hint');
             Route::post('/auth/card/otp/verify', [V1MobileCardLoginController::class, 'verify'])
                 ->middleware('throttle:10,1,api.auth.card.verify')->name('auth.card.verify');
             Route::post('/auth/card/phone', [V1MobileCardLoginController::class, 'requestPhone'])
