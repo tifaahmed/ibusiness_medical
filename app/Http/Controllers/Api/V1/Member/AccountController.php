@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Member;
 
 use App\Http\Controllers\Controller;
+use App\Models\DevicePushToken;
 use App\Models\MemberLog;
 use App\Models\Membership;
 use App\Models\User;
@@ -68,11 +69,14 @@ class AccountController extends Controller
         // A relative's login that served only this card goes too; one that holds a card of its own stays.
         User::query()->whereIn('id', array_unique($relativeUserIds))->get()->each(function (User $relativeUser) {
             if (! $relativeUser->memberships()->exists()) {
+                DevicePushToken::query()->where('user_id', $relativeUser->id)->delete();
                 $relativeUser->tokens()->delete();
                 $relativeUser->delete();
             }
         });
 
+        // No notification may reach the phone of a deleted account.
+        DevicePushToken::query()->where('user_id', $member->id)->delete();
         $member->deleteProfilePhoto();
         $member->tokens()->delete();
         $member->delete();

@@ -86,4 +86,24 @@ class MemberAccountDeletionTest extends TestCase
         $this->assertNotSoftDeleted('memberships', ['id' => $relative->id]);
         $this->assertDatabaseCount('memberships', 2);
     }
+
+    /** @test */
+    public function deleting_the_account_deletes_its_push_tokens_only(): void
+    {
+        $owner = User::factory()->create();
+        Membership::factory()->create(['user_id' => $owner->id, 'is_active' => true]);
+        $other = User::factory()->create();
+        foreach ([[$owner, 'a'], [$other, 'b']] as [$user, $letter]) {
+            \App\Models\DevicePushToken::create([
+                'token' => str_repeat($letter, 40), 'token_hash' => hash('sha256', str_repeat($letter, 40)),
+                'platform' => 'ios', 'user_id' => $user->id,
+            ]);
+        }
+
+        Sanctum::actingAs($owner);
+        $this->deleteJson('/api/v1/account', ['confirm' => true])->assertOk();
+
+        $this->assertDatabaseMissing('device_push_tokens', ['user_id' => $owner->id]);
+        $this->assertDatabaseHas('device_push_tokens', ['user_id' => $other->id]);
+    }
 }
