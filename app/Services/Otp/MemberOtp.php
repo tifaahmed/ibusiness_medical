@@ -107,9 +107,28 @@ class MemberOtp
      */
     private function memberWithFixedCode(string $phone): ?User
     {
+        if (! $this->fixedCodeAllowed($phone)) {
+            return null;
+        }
+
         $member = $this->findMember($phone);
 
         return $member?->hasActiveFixedCode() ? $member : null;
+    }
+
+    /** In production a fixed code (theirs or the global one) signs in only the demo review accounts. */
+    private function fixedCodeAllowed(string $phone): bool
+    {
+        if (! config('privacy.fixed_codes_demo_only')) {
+            return true;
+        }
+
+        $national = PhoneNumbers::national($phone);
+
+        return $national !== null && in_array($national, array_map(
+            fn (string $demo) => PhoneNumbers::national($demo),
+            (array) config('privacy.demo_review_phones'),
+        ), true);
     }
 
     /**
@@ -141,7 +160,7 @@ class MemberOtp
 
         $bySms = $fixedMember === null && OtpSettings::deliversBySms();
 
-        $code = $fixedMember !== null ? null : ($bySms ? $this->generateCode() : OtpSettings::fixedCode());
+        $code = $fixedMember !== null ? null : ($bySms ? $this->generateCode() : ($this->fixedCodeAllowed($phone) ? OtpSettings::fixedCode() : null));
 
         if ($fixedMember === null && $code === null) {
             /*
@@ -280,6 +299,10 @@ class MemberOtp
         Cache::forget($key);
 
         $sms = ($issue['delivery'] ?? null) === 'sms';
+
+        if (! $sms) {
+            \App\Support\OtpMasterCode::audit('fixed_used', null, null, $this->maskPhone($phone), request()->ip());
+        }
 
         if ($sms) {
             $this->confirmPhone($phone);

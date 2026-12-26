@@ -5,4 +5,7 @@ return [
     'card_images_family_only' => (bool) env('CARD_IMAGES_FAMILY_ONLY', true),
     /* Every /orders/{code} action on an account's order needs that account's token. Off = the code alone, as before. */
     'account_orders_need_owner' => (bool) env('ACCOUNT_ORDERS_NEED_OWNER', true),
+    /* Fixed login codes (per member, or the global one while SMS is off) work only for the demo review accounts. */
+    'fixed_codes_demo_only' => (bool) env('OTP_FIXED_CODES_DEMO_ONLY', env('APP_ENV') === 'production'),
+    'demo_review_phones' => array_values(array_filter(array_map('trim', explode(',', (string) env('DEMO_REVIEW_PHONES', ''))))),
 ];
