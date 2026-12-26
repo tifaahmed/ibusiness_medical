@@ -394,7 +394,7 @@ class OrderController extends Controller
      */
     public function pay(Request $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json(['message' => 'No order with that code.'], Response::HTTP_NOT_FOUND);
@@ -445,7 +445,7 @@ class OrderController extends Controller
      */
     public function cancel(Request $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json(['message' => 'No order with that code.'], Response::HTTP_NOT_FOUND);
@@ -517,7 +517,7 @@ class OrderController extends Controller
      */
     public function show(Request $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json([
@@ -550,7 +550,7 @@ class OrderController extends Controller
     public function hide(Request $request, string $orderCode): JsonResponse
     {
         $request->validate(['confirm' => ['required', 'accepted']]);
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json(['message' => 'No order with that code.'], Response::HTTP_NOT_FOUND);
@@ -589,7 +589,7 @@ class OrderController extends Controller
 
     public function receipt(StoreOrderReceiptRequest $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json([
@@ -652,5 +652,23 @@ class OrderController extends Controller
         return response()->json([
             'order' => new OrderResource($order->fresh()->load('products', 'shipments')),
         ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * The order behind a code, only for someone who may act on it: a guest order opens by its code; an account's
+     * order also needs that account's token. iCafe orders are filed under an account made from the phone number,
+     * and its storefront holds no token, so they keep opening by code on the key-gated partner routes.
+     * Refused = "not found", so a code reveals nothing.
+     */
+    private function orderFor(Request $request, string $orderCode): ?Order
+    {
+        $order = Order::findByCode($orderCode);
+
+        if ($order === null || $order->user_id === null || ! config('privacy.account_orders_need_owner')
+            || ($order->source === Order::SOURCE_ICAFE && $request->is('api/v1/partner/*'))) {
+            return $order;
+        }
+
+        return $request->user('sanctum')?->id === $order->user_id ? $order : null;
     }
 }
