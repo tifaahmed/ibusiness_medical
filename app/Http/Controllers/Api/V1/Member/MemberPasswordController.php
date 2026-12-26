@@ -28,6 +28,10 @@ class MemberPasswordController extends Controller
 
         $data = $request->validate(['password' => ['required', ...MemberPassword::rules()]]);
 
+        if (\App\Support\PasswordSignIn::isCardNumber($user, $data['password'])) {
+            return response()->json(['message' => 'مينفعش رقم الكارت يبقى كلمة السر.', 'errors' => ['password' => ['مينفعش رقم الكارت يبقى كلمة السر.']]], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         $user->setMemberPassword($data['password']);
         RateLimiter::clear('member-password:'.$user->id);
         Log::info('Member password changed.', ['user_id' => $user->id, 'ip' => $request->ip()]);

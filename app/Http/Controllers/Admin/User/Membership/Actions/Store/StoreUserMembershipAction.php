@@ -50,7 +50,7 @@ class StoreUserMembershipAction
                 'name' => $validated['name'],
                 'email' => $email,
                 'phone' => $validated['phone'] ?? null,
-                'password' => Hash::make($membershipNumber),
+                'password' => Hash::make(\Illuminate\Support\Str::random(40)),
             ]);
 
             // Get is_active value from request, default to true if not provided

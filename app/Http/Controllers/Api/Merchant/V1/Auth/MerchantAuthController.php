@@ -24,7 +24,7 @@ class MerchantAuthController extends Controller
             ->orWhere('phone', $data['login'])
             ->first();
 
-        if (! $user || ! Hash::check($data['password'], (string) $user->password)) {
+        if (! $user || ! \App\Support\PasswordSignIn::allows($user, $data['password'])) {
             throw ValidationException::withMessages([
                 'login' => ['The provided credentials are incorrect.'],
             ]);

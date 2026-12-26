@@ -23,7 +23,8 @@ class LoginController extends Controller
             ->orWhere('phone', $request->login)
             ->first();
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        // Closed for members (the app and website have their own sign-in): only staff accounts pass.
+        if (! $user || ! $user->roles()->exists() || ! \App\Support\PasswordSignIn::allows($user, (string) $request->password)) {
             Log::warning('API login failed', ['login' => $request->login]);
             throw ValidationException::withMessages([
                 'login' => ['The provided credentials are incorrect.'],

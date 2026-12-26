@@ -25,7 +25,8 @@ class AuthController extends Controller
             ->orWhere('phone', $request->login)
             ->first();
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        // Closed for members (the app and website have their own sign-in): only staff accounts pass.
+        if (! $user || ! $user->roles()->exists() || ! \App\Support\PasswordSignIn::allows($user, (string) $request->password)) {
             Log::warning('API login failed', ['login' => $request->login]);
             throw ValidationException::withMessages([
                 'login' => ['بيانات الدخول غير صحيحة.'],
@@ -321,6 +322,10 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'current_password' => ['كلمة المرور الحالية غير صحيحة.'],
             ]);
+        }
+
+        if (\App\Support\PasswordSignIn::isCardNumber($user, (string) $request->new_password)) {
+            throw ValidationException::withMessages(['new_password' => ['مينفعش رقم الكارت يبقى كلمة السر.']]);
         }
 
         $user->password = Hash::make($request->new_password);

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Hash;
 class SyncMembersUsers extends Command
 {
     protected $signature = 'members:sync-users';
-    protected $description = 'Ensure every membership has a linked user with password set to membership_number';
+    protected $description = 'Ensure every membership has a linked user ; replace any password that is still the card number';
 
     public function handle(): int
     {
@@ -33,7 +33,7 @@ class SyncMembersUsers extends Command
             ['Action', 'Count'],
             [
                 ['Users created', $created],
-                ['Passwords synced', $updated],
+                ['Card-number passwords replaced', $updated],
             ]
         );
 
@@ -61,7 +61,7 @@ class SyncMembersUsers extends Command
             $user = User::create([
                 'name' => "Member {$membership->membership_number}",
                 'email' => null,
-                'password' => Hash::make($membership->membership_number),
+                'password' => Hash::make(\Illuminate\Support\Str::random(40)),
                 'email_verified_at' => now(),
             ]);
             $pairs[] = [
@@ -88,36 +88,24 @@ class SyncMembersUsers extends Command
         return count($pairs);
     }
 
+    /** Old imports set the password to the card number: replace exactly those, and leave every other password alone. */
     private function syncPasswords(): int
     {
-        $this->info('Syncing passwords...');
-        $bar = $this->output->createProgressBar();
-
-        $query = Membership::withTrashed()
-            ->whereNotNull('user_id')
-            ->whereHas('user')
-            ->select('membership_number', 'user_id');
-
-        $bar->start($query->count());
-
+        $this->info('Replacing card-number passwords...');
         $count = 0;
 
-        DB::transaction(function () use ($query, $bar, &$count) {
-            $query->chunk(500, function ($memberships) use ($bar, &$count) {
+        Membership::withTrashed()->whereNotNull('user_id')->select('id', 'membership_number', 'user_id')
+            ->chunkById(500, function ($memberships) use (&$count) {
+                $passwords = DB::table('users')->whereIn('id', $memberships->pluck('user_id'))->pluck('password', 'id');
+
                 foreach ($memberships as $m) {
-                    DB::table('users')
-                        ->where('id', $m->user_id)
-                        ->update([
-                            'password' => Hash::make($m->membership_number),
-                            'email_verified_at' => DB::raw('COALESCE(email_verified_at, NOW())'),
-                        ]);
-                    $count++;
-                    $bar->advance();
+                    if (isset($passwords[$m->user_id]) && Hash::check((string) $m->membership_number, (string) $passwords[$m->user_id])) {
+                        DB::table('users')->where('id', $m->user_id)
+                            ->update(['password' => Hash::make(\Illuminate\Support\Str::random(40)), 'password_set_at' => null]);
+                        $count++;
+                    }
                 }
             });
-        });
-
-        $bar->finish();
 
         return $count;
     }

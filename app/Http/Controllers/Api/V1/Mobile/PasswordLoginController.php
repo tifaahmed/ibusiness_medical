@@ -51,7 +51,7 @@ class PasswordLoginController extends Controller
             return $this->locked($key);
         }
 
-        if (! Hash::check($data['password'], (string) $user->password)) {
+        if (! \App\Support\PasswordSignIn::allows($user, $data['password'])) {
             RateLimiter::hit($key, MemberPassword::LOCK_SECONDS);
             Log::warning('Member password sign-in failed.', ['user_id' => $user->id, 'by' => $byCard ? 'card' : 'phone', 'ip' => $request->ip()]);
 
