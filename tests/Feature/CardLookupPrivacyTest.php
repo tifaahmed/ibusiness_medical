@@ -91,4 +91,17 @@ class CardLookupPrivacyTest extends TestCase
         $this->getJson('/api/v1/mobile/card/123456')->assertStatus(429);
         $this->getJson('/api/v1/memberships/123456')->assertStatus(429);
     }
+
+    /** @test */
+    public function guessing_numbers_through_the_lookup_is_stopped_too(): void
+    {
+        \Illuminate\Support\Facades\RateLimiter::clear('card-miss:127.0.0.1');
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->postJson('/api/v1/membership/lookup', ['membership_number' => '9999'.$i])->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/membership/lookup', ['membership_number' => '99999'])->assertStatus(429);
+    }
 }

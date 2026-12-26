@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Stops one address from walking through card numbers.
  *
- * Only MISSES are counted, so a member (or many members behind one mobile
+ * Only MISSES are counted (404, or the lookup's 422), so a member (or many members behind one mobile
  * carrier address) opening real cards is never slowed by it.
  */
 class ThrottleCardGuessing
@@ -29,7 +29,11 @@ class ThrottleCardGuessing
 
         $response = $next($request);
 
-        if ($response->getStatusCode() === 404) {
+        // `/membership/lookup` answers an unknown number with a 422, every other card route with a 404.
+        $missed = $response->getStatusCode() === 404
+            || ($response->getStatusCode() === 422 && $request->is('api/v1/membership/lookup'));
+
+        if ($missed) {
             if (RateLimiter::hit($key, 3600) === self::MAX_MISSES_PER_HOUR) {
                 Log::warning('Card number guessing limit reached.', ['route' => $request->route()?->getName(), 'ip' => $request->ip()]);
             }
