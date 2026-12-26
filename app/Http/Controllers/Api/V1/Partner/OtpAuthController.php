@@ -120,7 +120,7 @@ class OtpAuthController extends Controller
                  * to happen rather than being dropped into a half-empty
                  * profile with no explanation.
                  */
-                'registering' => ! $member instanceof User,
+                'registering' => ! config('privacy.phone_check_neutral') && ! $member instanceof User,
                 /*
                  * 'sms' or 'fixed'. The storefront uses it for one line of copy
                  * ("we sent you a code" vs "enter your code") — it is never
@@ -154,6 +154,11 @@ class OtpAuthController extends Controller
                 'reason' => 'invalid_phone',
                 'message' => __('auth.otp.invalid_phone'),
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if (config('privacy.phone_check_neutral')) {
+            /* The same words for a member and a stranger: nothing about the number is looked up. */
+            return response()->json(['data' => ['has_card' => true, 'registered' => true, 'has_password' => false, 'neutral' => true, 'trial_days' => MembershipPlan::trialDays()]]);
         }
 
         $member = $this->otp->findMember($validated['phone']);

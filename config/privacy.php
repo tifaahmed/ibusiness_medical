@@ -9,5 +9,8 @@ return [
     'fixed_codes_demo_only' => (bool) env('OTP_FIXED_CODES_DEMO_ONLY', env('APP_ENV') === 'production'),
     'demo_review_phones' => array_values(array_filter(array_map('trim', explode(',', (string) env('DEMO_REVIEW_PHONES', ''))))),
     /* Daily retention job (`privacy:prune-logs`). It deletes and masks for good: off until a backup exists and it is wanted. */
+    /* phone-check answers the same for every number (no «this phone has a card»). Old apps then sign in by SMS code. */
+    'phone_check_neutral' => (bool) env('PHONE_CHECK_NEUTRAL', true),
+
     'prune_logs' => (bool) env('PRIVACY_PRUNE_LOGS', false),
 ];
