@@ -12,5 +12,10 @@ return [
     /* phone-check answers the same for every number (no «this phone has a card»). Old apps then sign in by SMS code. */
     'phone_check_neutral' => (bool) env('PHONE_CHECK_NEUTRAL', true),
 
+    /* A guest's order opens with its code AND the phone it was placed with (header X-Order-Phone). */
+    'guest_orders_need_phone' => (bool) env('GUEST_ORDERS_NEED_PHONE', true),
+    /* The printable invoice opens only from a link the system itself handed out (or for signed-in staff). */
+    'invoice_signed_links' => (bool) env('INVOICE_SIGNED_LINKS', true),
+
     'prune_logs' => (bool) env('PRIVACY_PRUNE_LOGS', false),
 ];

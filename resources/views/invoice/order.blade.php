@@ -25,10 +25,10 @@
 <div class="bar">
     <button type="button" onclick="window.print()">{{ $t('طباعة / حفظ PDF', 'Print / Save as PDF') }}</button>
     @if (! $whole)
-        <a href="{{ route('invoice.show', ['orderCode' => $order->order_code, 'lang' => $lang]) }}">{{ $t('فاتورة الطلب كله', 'Invoice for the whole order') }}</a>
+        <a href="{{ \Illuminate\Support\Facades\URL::signedRoute('invoice.show', ['orderCode' => $order->order_code, 'lang' => $lang]) }}">{{ $t('فاتورة الطلب كله', 'Invoice for the whole order') }}</a>
     @elseif ($order->shipments->count() > 1)
         @foreach ($order->shipments as $s)
-            <a href="{{ route('invoice.show', ['orderCode' => $order->order_code, 'shipment' => $s->id, 'lang' => $lang]) }}">{{ $s->storeLabel($lang) }}</a>
+            <a href="{{ \Illuminate\Support\Facades\URL::signedRoute('invoice.show', ['orderCode' => $order->order_code, 'shipment' => $s->id, 'lang' => $lang]) }}">{{ $s->storeLabel($lang) }}</a>
         @endforeach
     @endif
 </div>

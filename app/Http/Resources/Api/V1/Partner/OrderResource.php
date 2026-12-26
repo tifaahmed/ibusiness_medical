@@ -165,9 +165,9 @@ class OrderResource extends JsonResource
                 'delivery_price' => (float) $s->delivery_price,
                 'free_delivery_threshold' => $s->free_delivery_threshold === null ? null : (float) $s->free_delivery_threshold,
                 'delivery_free_reason' => $s->delivery_free_reason,
-                'invoice_url' => route('invoice.show', ['orderCode' => $this->order_code, 'shipment' => $s->id]),
+                'invoice_url' => \Illuminate\Support\Facades\URL::signedRoute('invoice.show', ['orderCode' => $this->order_code, 'shipment' => $s->id]),
             ])->values()->all() : [],
-            'invoice_all_url' => route('invoice.show', ['orderCode' => $this->order_code]),
+            'invoice_all_url' => \Illuminate\Support\Facades\URL::signedRoute('invoice.show', ['orderCode' => $this->order_code]),
 
             /* The order split by store: each store's own part, with its own statuses and small details. `order_status` is the
                administration's approval of that part (pending → success, or failed). Empty on orders with no store lines. */
