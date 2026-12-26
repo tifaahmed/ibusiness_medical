@@ -67,27 +67,6 @@ class MemberAccountDeletionTest extends TestCase
     }
 
     /** @test */
-    public function signing_up_again_with_the_same_phone_brings_the_hidden_account_and_relatives_back(): void
-    {
-        $owner = User::factory()->create(['phone' => '01062587475']);
-        $card = Membership::factory()->create(['user_id' => $owner->id, 'is_active' => true]);
-        $relative = Membership::factory()->create([
-            'user_id' => User::factory()->create()->id, 'member_type' => Membership::TYPE_RELATIVE,
-            'parent_membership_id' => $card->id, 'relationship' => 'wife', 'national_id' => '29801010102345',
-        ]);
-
-        Sanctum::actingAs($owner);
-        $this->deleteJson('/api/v1/account', ['confirm' => true])->assertOk();
-
-        $back = app(\App\Services\Otp\MemberRegistration::class)->register('01062587475');
-
-        $this->assertSame($owner->id, $back->id);
-        $this->assertNotSoftDeleted('memberships', ['id' => $card->id]);
-        $this->assertNotSoftDeleted('memberships', ['id' => $relative->id]);
-        $this->assertDatabaseCount('memberships', 2);
-    }
-
-    /** @test */
     public function deleting_the_account_deletes_its_push_tokens_only(): void
     {
         $owner = User::factory()->create();
@@ -105,5 +84,62 @@ class MemberAccountDeletionTest extends TestCase
 
         $this->assertDatabaseMissing('device_push_tokens', ['user_id' => $owner->id]);
         $this->assertDatabaseHas('device_push_tokens', ['user_id' => $other->id]);
+    }
+
+    /** @test */
+    public function the_personal_data_is_erased_and_orders_keep_theirs(): void
+    {
+        $owner = User::factory()->create(['name' => 'Erase Me', 'phone' => '01062587475', 'email' => 'erase@me.test', 'date_of_birth' => '1990-01-01', 'gender' => 'male']);
+        $card = Membership::factory()->create(['user_id' => $owner->id, 'is_active' => true, 'national_id' => '29001010102345']);
+        $wife = Membership::factory()->create([
+            'user_id' => User::factory()->create(['name' => 'Wife Name', 'phone' => '01062587400'])->id, 'member_type' => Membership::TYPE_RELATIVE,
+            'parent_membership_id' => $card->id, 'relationship' => 'wife', 'national_id' => '29801010102345',
+        ]);
+        \Illuminate\Support\Facades\DB::table('addresses')->insert(['membership_id' => $card->id, 'type' => 'home', 'address' => '1 Secret St']);
+
+        Sanctum::actingAs($owner);
+        $this->deleteJson('/api/v1/account', ['confirm' => true])->assertOk();
+
+        foreach ([$owner->id, $wife->user_id] as $id) {
+            $this->assertDatabaseHas('users', ['id' => $id, 'name' => 'حساب محذوف', 'phone' => null, 'email' => null, 'date_of_birth' => null, 'gender' => null]);
+        }
+        $this->assertDatabaseHas('memberships', ['id' => $card->id, 'national_id' => null]);
+        $this->assertDatabaseHas('memberships', ['id' => $wife->id, 'national_id' => null]);
+        $this->assertDatabaseMissing('addresses', ['membership_id' => $card->id]);
+        $this->assertDatabaseHas('erased_phones', []);
+        $this->assertDatabaseCount('erased_phones', 2);
+        $logs = \Illuminate\Support\Facades\DB::table('member_logs')->get()->toJson();
+        $this->assertStringNotContainsString('29001010102345', $logs);
+    }
+
+    /** @test */
+    public function the_same_phone_starts_a_fresh_account_without_a_second_free_trial(): void
+    {
+        $owner = User::factory()->create(['phone' => '01062587475']);
+        $card = Membership::factory()->create(['user_id' => $owner->id, 'is_active' => true]);
+        Sanctum::actingAs($owner);
+        $this->deleteJson('/api/v1/account', ['confirm' => true])->assertOk();
+
+        $again = app(\App\Services\Otp\MemberRegistration::class)->register('01062587475');
+
+        $this->assertNotSame($owner->id, $again->id);
+        $this->assertSoftDeleted('memberships', ['id' => $card->id]);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(\App\Actions\Membership\StartTrialCard::class)->handle($again, 'New Name');
+    }
+
+    /** @test */
+    public function a_cash_out_still_on_its_way_postpones_the_deletion(): void
+    {
+        $owner = User::factory()->create(['phone' => '01062587475']);
+        \App\Models\WalletWithdrawal::create([
+            'user_id' => $owner->id, 'amount' => 100, 'method' => 'vodafone', 'msisdn' => '01062587475',
+            'national_id' => '29001010102345', 'status' => 'pending', 'client_reference' => 'r-1',
+        ]);
+        Sanctum::actingAs($owner);
+
+        $this->deleteJson('/api/v1/account', ['confirm' => true])->assertStatus(422);
+
+        $this->assertDatabaseHas('users', ['id' => $owner->id, 'phone' => '01062587475', 'deleted_at' => null]);
     }
 }
