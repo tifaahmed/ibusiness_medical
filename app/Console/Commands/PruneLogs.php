@@ -74,6 +74,12 @@ class PruneLogs extends Command
             ->orWhere(fn ($q) => $q->whereNull('last_seen_at')->where('created_at', '<', $cutoff)));
         $this->line('visitors not seen for 90 days: '.($apply ? $gone->delete() : $gone->count()));
 
+        // The iPhone app's screens are no longer stored at all; remove what was recorded before.
+        $ios = DB::table('page_visits')->where('source', 'ios');
+        $this->line('iPhone app screen visits: '.($apply ? $ios->delete() : $ios->count()));
+        $iosVisitors = DB::table('visitors')->where('source', 'ios');
+        $this->line('iPhone app visitors: '.($apply ? $iosVisitors->delete() : $iosVisitors->count()));
+
         // Website rows written before visits stopped carrying who and where.
         $identity = ['name', 'phone', 'email', 'user_id', 'membership_id', 'latitude', 'longitude', 'location_accuracy', 'location_at', 'governorate_id', 'city_id', 'governorate_name', 'city_name', 'identified_at'];
         $visitors = DB::table('visitors')->where('source', 'web')->where(function ($q) use ($identity) {

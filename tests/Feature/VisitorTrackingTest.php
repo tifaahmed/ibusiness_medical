@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Visitor\RecordVisitAction;
 use App\Enums\User\UserRoleEnum;
 use App\Models\Membership;
 use App\Models\PageVisit;
@@ -147,6 +148,37 @@ class VisitorTrackingTest extends TestCase
         $this->assertNotSame('1.1.1.1', $visitor->ip_address, 'an app caller cannot choose the IP it is recorded under');
     }
 
+    /** An iPhone visit stored before the app route stopped keeping them. */
+    private function oldIos(array $data): void
+    {
+        app(RecordVisitAction::class)->handle($data + ['visitor_key' => 'ios-visitor-0001', 'source' => 'ios', 'ip_address' => '41.1.2.3']);
+    }
+
+    public function test_iphone_screens_get_a_success_answer_and_nothing_is_stored(): void
+    {
+        $token = User::factory()->create()->createToken('app')->plainTextToken;
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$token])->postJson('/api/v1/mobile/visits', [
+            'visitor_key' => 'ios-visitor-0001', 'platform' => 'ios', 'page' => 'home', 'latitude' => 30.04, 'longitude' => 31.23,
+        ])->assertCreated()->assertJsonPath('ok', true);
+
+        $this->assertSame(0, PageVisit::count());
+        $this->assertSame(0, Visitor::count());
+    }
+
+    public function test_old_iphone_visits_are_removed_only_with_apply(): void
+    {
+        $this->oldIos(['page' => 'home']);
+        $this->app_([])->assertCreated();
+
+        $this->artisan('privacy:prune-logs')->assertSuccessful();
+        $this->assertSame(2, PageVisit::count());
+
+        $this->artisan('privacy:prune-logs', ['--apply' => true])->assertSuccessful();
+        $this->assertSame(['android'], PageVisit::pluck('source')->all());
+        $this->assertSame(['android'], Visitor::pluck('source')->all());
+    }
+
     public function test_partner_route_is_key_gated(): void
     {
         config(['services.partner_api.key' => 'k']);
@@ -157,7 +189,7 @@ class VisitorTrackingTest extends TestCase
     {
         $product = $this->product();
         $this->web(['subject_type' => 'product', 'subject_slug' => 'honey', 'phone' => '0100'])->assertCreated();
-        $this->postJson('/api/v1/mobile/visits', ['visitor_key' => 'ios-visitor-0001', 'platform' => 'ios', 'page' => 'product', 'subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
+        $this->oldIos(['page' => 'product', 'subject_type' => 'product', 'subject_slug' => 'honey']);
 
         $admin = User::factory()->create();
         $role = Role::findOrCreate(UserRoleEnum::SUPER_ADMIN, 'web');
@@ -180,7 +212,7 @@ class VisitorTrackingTest extends TestCase
         $this->web(['subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
         $this->web(['subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
         $this->postJson('/api/v1/mobile/visits', ['visitor_key' => 'android-visitor-0001', 'platform' => 'android', 'page' => 'product', 'subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
-        $this->postJson('/api/v1/mobile/visits', ['visitor_key' => 'ios-visitor-0001', 'platform' => 'ios', 'page' => 'home'])->assertCreated();
+        $this->oldIos(['page' => 'home']);
 
         $admin = User::factory()->create();
         $role = Role::findOrCreate(UserRoleEnum::SUPER_ADMIN, 'web');
