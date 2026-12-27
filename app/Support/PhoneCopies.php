@@ -45,6 +45,8 @@ final class PhoneCopies
         'wallet_transfers' => ['note'],
         'loyalty_transactions' => ['note'],
         'failed_jobs' => ['payload', 'exception'],
+        'page_visits' => ['url', 'referrer'],
+        'visitors' => ['first_referrer'],
     ];
 
     /** Columns that hold the number and nothing else: table => [column, what is left]. */
@@ -72,6 +74,10 @@ final class PhoneCopies
                 if (Schema::hasTable($table)) {
                     DB::table($table)->where('phone', 'like', '%'.$key)->delete();
                 }
+            }
+            // The website sends a member's name and e-mail with the number; a row not linked to the account goes too.
+            if (Schema::hasTable('visitors')) {
+                DB::table('visitors')->where('phone', 'like', '%'.$key)->update(['name' => null, 'phone' => null, 'email' => null]);
             }
             foreach (self::TEXT as $table => $columns) {
                 if (Schema::hasTable($table)) {

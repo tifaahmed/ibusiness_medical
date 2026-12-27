@@ -27,6 +27,7 @@ class AccountPhoneErasureTest extends TestCase
         DB::table('sms_messages')->insert(['phone' => '01012345678', 'purpose' => 'otp', 'body' => 'hi', 'status' => 'queued', 'characters' => 2, 'segments' => 1] + $now);
         DB::table('contact_messages')->insert(['phone' => $other, 'message' => 'my friend is 01012345678', 'source' => 'contact'] + $now);
         DB::table('promo_codes')->insert(['code' => 'ONE', 'title' => 't', 'discount_type' => 'fixed', 'contexts' => '["products"]', 'allowed_phones' => '["01012345678"]'] + $now);
+        DB::table('visitors')->insert(['visitor_key' => 'web-1', 'source' => 'website', 'phone' => '01012345678', 'name' => 'Sara'] + $now);
 
         app(AnonymiseAccount::class)->handle($member);
 
@@ -36,6 +37,7 @@ class AccountPhoneErasureTest extends TestCase
         $this->assertSame(0, (int) DB::table('push_schedules')->value('is_active'));
         // A restricted code stays restricted.
         $this->assertSame(['00000000000'], json_decode(DB::table('promo_codes')->value('allowed_phones'), true));
+        $this->assertNull(DB::table('visitors')->value('name'));
         $this->assertSame([], $this->placesHoldingThePhone());
     }
 
