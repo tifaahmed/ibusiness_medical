@@ -16,7 +16,7 @@ class AdminToMemberMembershipCreatedNotificationJob
     {
         try {
             // Dispatch job to send notification (runs asynchronously)
-            SendMembershipNotificationJob::dispatch($user, $membership);
+            SendMembershipNotificationJob::dispatchAfterResponse($user, $membership);
 
             Log::info('Membership notification job dispatched', [
                 'user_id' => $user->id,

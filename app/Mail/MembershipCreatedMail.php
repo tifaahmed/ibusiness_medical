@@ -19,8 +19,7 @@ class MembershipCreatedMail extends Mailable
      */
     public function __construct(
         public User $user,
-        public Membership $membership,
-        public string $plainPassword
+        public Membership $membership
     ) {
         //
     }

@@ -469,11 +469,13 @@ class Membership extends Model implements HasMedia
             return $this->isExpired() ? self::STATE_TRIAL_EXPIRED : ($this->is_active ? self::STATE_TRIAL : self::STATE_INACTIVE);
         }
 
-        if (! $this->is_active) {
-            return self::STATE_INACTIVE;
+        // The date decides first: a card that ran out is «expired» (the red sign and the offer to renew), even when
+        // something switched it off afterwards.
+        if ($this->isExpired()) {
+            return self::STATE_EXPIRED;
         }
 
-        return $this->isExpired() ? self::STATE_EXPIRED : self::STATE_ACTIVE;
+        return $this->is_active ? self::STATE_ACTIVE : self::STATE_INACTIVE;
     }
 
     /** Staff marked this relative «free»: it simply follows the primary card and is never asked for money. */

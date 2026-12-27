@@ -59,7 +59,6 @@ class AdminUserMembershipStoreController extends BaseController
 
             $user = $result['user'];
             $membership = $result['membership'];
-            $plainPassword = $result['plainPassword'];
 
             // The admin took this number from another card (deleted at the form): its batches follow the number.
             if ($request->filled('takeover_membership_id')) {
@@ -158,8 +157,8 @@ class AdminUserMembershipStoreController extends BaseController
 
             // Avatar and family members are now processed synchronously, no background job needed
 
-            // Execute the action to send notification (runs asynchronously via job)
-            $this->notificationAction->execute($user, $membership, $plainPassword);
+            // Execute the action to send notification (sent after the response)
+            $this->notificationAction->execute($user, $membership);
 
             Log::info('User with membership created successfully, notification action executed', [
                 'user_id' => $user->id,

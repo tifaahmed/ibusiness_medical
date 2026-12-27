@@ -12,11 +12,11 @@ class SendMembershipNotificationAction
     /**
      * Execute the action to send membership notification.
      */
-    public function execute(User $user, Membership $membership, string $plainPassword): void
+    public function execute(User $user, Membership $membership): void
     {
         try {
-            // Dispatch job to send notification (runs asynchronously)
-            AdminToMemberMembershipCreatedNotificationJob::dispatch($user, $membership, $plainPassword);
+            // Dispatch job to send notification (sent after the response: there is no queue worker)
+            AdminToMemberMembershipCreatedNotificationJob::dispatchAfterResponse($user, $membership);
 
             Log::info('Membership notification job dispatched', [
                 'user_id' => $user->id,

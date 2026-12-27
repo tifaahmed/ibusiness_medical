@@ -47,20 +47,16 @@ class AdminToMemberMembershipUpdatedNotificationJob implements ShouldQueue
 
             Log::info('Membership update notification sent successfully', [
                 'user_id' => $this->user->id,
-                'user_email' => $this->user->email,
                 'membership_id' => $this->membership->id,
                 'membership_number' => $this->membership->membership_number,
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to send membership update notification', [
                 'user_id' => $this->user->id,
-                'user_email' => $this->user->email,
                 'membership_id' => $this->membership->id,
                 'error_message' => $e->getMessage(),
-                'error_trace' => $e->getTraceAsString(),
             ]);
-
-            throw $e;
+            // Sent after the response, so nothing retries it: the log line is the record.
         }
     }
 }

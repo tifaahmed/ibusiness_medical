@@ -39,8 +39,7 @@ class AdminToMemberMembershipCreatedNotificationJob implements ShouldQueue
      */
     public function __construct(
         public User $user,
-        public Membership $membership,
-        public string $plainPassword
+        public Membership $membership
     ) {
         $this->afterCommit();
         $this->onQueue('notifications');
@@ -52,24 +51,20 @@ class AdminToMemberMembershipCreatedNotificationJob implements ShouldQueue
     public function handle(): void
     {
         try {
-            $this->user->notify(new AdminToMemberMembershipCreatedNotification($this->membership, $this->plainPassword));
+            $this->user->notify(new AdminToMemberMembershipCreatedNotification($this->membership));
 
             Log::info('Membership notification sent successfully', [
                 'user_id' => $this->user->id,
-                'user_email' => $this->user->email,
                 'membership_id' => $this->membership->id,
                 'membership_number' => $this->membership->membership_number,
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to send membership notification', [
                 'user_id' => $this->user->id,
-                'user_email' => $this->user->email,
                 'membership_id' => $this->membership->id,
                 'error_message' => $e->getMessage(),
-                'error_trace' => $e->getTraceAsString(),
             ]);
-
-            throw $e;
+            // Sent after the response, so nothing retries it: the log line is the record.
         }
     }
 }

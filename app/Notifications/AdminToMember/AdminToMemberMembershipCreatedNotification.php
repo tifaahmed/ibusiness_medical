@@ -4,11 +4,10 @@ namespace App\Notifications\AdminToMember;
 
 use App\Models\Membership;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class AdminToMemberMembershipCreatedNotification extends Notification implements ShouldQueue
+class AdminToMemberMembershipCreatedNotification extends Notification
 {
     use Queueable;
 
@@ -16,8 +15,7 @@ class AdminToMemberMembershipCreatedNotification extends Notification implements
      * Create a new notification instance.
      */
     public function __construct(
-        public Membership $membership,
-        public string $plainPassword
+        public Membership $membership
     ) {
         //
     }
@@ -43,7 +41,7 @@ class AdminToMemberMembershipCreatedNotification extends Notification implements
      */
     public function toMail(object $notifiable)
     {
-        return (new \App\Mail\MembershipCreatedMail($notifiable, $this->membership, $this->plainPassword));
+        return (new \App\Mail\MembershipCreatedMail($notifiable, $this->membership));
     }
 
     /**

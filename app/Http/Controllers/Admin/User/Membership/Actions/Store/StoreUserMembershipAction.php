@@ -24,7 +24,7 @@ class StoreUserMembershipAction
      *
      * @param  User|null  $admin  Admin performing the action (for audit log).
      * @param  Request|null  $request  Current request (for ip/user-agent).
-     * @return array{user: User, membership: Membership, plainPassword: string}
+     * @return array{user: User, membership: Membership}
      *
      * @throws \Exception
      */
@@ -181,7 +181,6 @@ class StoreUserMembershipAction
             return [
                 'user' => $user,
                 'membership' => $membership,
-                'plainPassword' => $membershipNumber,
             ];
         } catch (\Exception $e) {
             DB::rollBack();

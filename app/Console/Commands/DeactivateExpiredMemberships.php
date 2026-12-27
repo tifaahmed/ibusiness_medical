@@ -14,31 +14,16 @@ class DeactivateExpiredMemberships extends Command
      */
     protected $signature = 'memberships:deactivate-expired';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Deactivate memberships that have passed their expiration date';
+    protected $description = 'Count the cards that have passed their expiration date (nothing is changed)';
 
     /**
-     * Execute the console command.
+     * Changes nothing on purpose: expiry is read from the date everywhere (Membership::state / isCurrent). Switching an
+     * expired card off hid it from `User::membership()`, so its holder lost the «expired» sign and the way to renew.
      */
     public function handle(): int
     {
-        $this->info('Checking for expired memberships...');
-
-        $expiredCount = Membership::where('is_active', true)
-            ->where('expiration_date', '<', now())
-            ->update(['is_active' => false]);
-
-        if ($expiredCount > 0) {
-            $this->info("Deactivated {$expiredCount} expired membership(s).");
-        } else {
-            $this->info('No expired memberships found.');
-        }
+        $this->info(Membership::where('expiration_date', '<', now()->startOfDay())->count().' expired card(s). Nothing changed.');
 
         return Command::SUCCESS;
     }
 }
-
