@@ -7,6 +7,7 @@ use App\Models\MemberLog;
 use App\Models\Membership;
 use App\Models\User;
 use App\Models\WalletWithdrawal;
+use App\Support\PhoneCopies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,7 @@ class AnonymiseAccount
 
             // Counted first: deleting a card marks the models as deleted.
             $count = $relatives->whereNull('deleted_at')->count();
+            $phones = $this->ownPhones($userIds->all());
 
             foreach ($cards->concat($relatives) as $card) {
                 $this->eraseCard($card, $request, $member);
@@ -69,6 +71,7 @@ class AnonymiseAccount
             foreach (User::withTrashed()->whereIn('id', $userIds)->get() as $user) {
                 $this->eraseUser($user);
             }
+            PhoneCopies::erase($phones);
 
             return $count;
         });
@@ -82,6 +85,26 @@ class AnonymiseAccount
         }
 
         return $removed;
+    }
+
+    /**
+     * The numbers of the accounts being erased, their extra numbers included. A number another account signs in with
+     * stays: it is that member's data.
+     *
+     * @param  list<int>  $userIds
+     * @return list<string>
+     */
+    private function ownPhones(array $userIds): array
+    {
+        return User::withTrashed()->whereIn('id', $userIds)->pluck('phone')
+            ->concat(DB::table('member_extra_phones')->whereIn('user_id', $userIds)->pluck('phone'))
+            ->filter()
+            ->reject(function (string $phone) use ($userIds) {
+                $key = PhoneCopies::key($phone);
+
+                return $key === null || User::query()->whereNotIn('id', $userIds)->where('phone', 'like', '%'.$key)->exists();
+            })
+            ->values()->all();
     }
 
     private function eraseCard(Membership $card, ?Request $request, User $member): void
