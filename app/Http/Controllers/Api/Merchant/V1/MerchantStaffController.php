@@ -57,6 +57,11 @@ class MerchantStaffController extends Controller
         if ($user && $store->merchantUsers()->whereKey($user->id)->exists()) {
             throw ValidationException::withMessages(['email' => 'This person is already in your team. Edit them in the list.']);
         }
+        // A customer's account is never pulled into a store by its e-mail: that would show the store their name and phone,
+        // and open password sign-in on an account whose holder never chose one. The administration links those.
+        if ($user && ! $this->alreadyStaff($store, $user)) {
+            throw ValidationException::withMessages(['email' => 'This e-mail belongs to an existing account. Ask the administration to add it to your team.']);
+        }
 
         $this->guarded('link', $store, $request, fn () => DB::transaction(function () use ($data, $email, $store, &$user, $request) {
             $user ??= User::create(['name' => $data['name'], 'email' => $email, 'phone' => $data['phone'] ?? null, 'password' => Hash::make($data['password'])] + (\App\Support\MerchantLogin::hasUsernames() && ! empty($data['username']) ? ['username' => mb_strtolower($data['username'])] : []));
@@ -101,6 +106,14 @@ class MerchantStaffController extends Controller
         });
 
         return $this->members($store);
+    }
+
+    /** Staff of the platform or of a store, or someone who was in this team before. */
+    private function alreadyStaff(Store $store, User $user): bool
+    {
+        return $user->roles()->exists()
+            || DB::table('store_user')->where('user_id', $user->id)->exists()
+            || StoreStaffLog::query()->where('store_id', $store->id)->where('user_id', $user->id)->where('action', 'unlinked')->exists();
     }
 
     /** The member being changed: in this store, not oneself, and never the store's super admin. */

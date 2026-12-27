@@ -210,7 +210,9 @@ class MerchantCouponTest extends TestCase
         $this->assertNull($parts[$b->id]['promo_store']);
         $this->assertEqualsCanonicalizing([$a->id, $b->id], array_column($payload['items'], 'store_id'));
         $this->assertNotEmpty($payload['items'][0]['store_name']);
-        $this->get('/invoice/'.$order->order_code.'?lang=en')->assertOk()->assertSee('Store coupon: '.$name)->assertSee('MINE10');
+        // The order code alone no longer opens the invoice; the signed link the buyer is given does.
+        $this->get('/invoice/'.$order->order_code.'?lang=en')->assertNotFound();
+        $this->get($payload['invoice_all_url'].'&lang=en')->assertOk()->assertSee('Store coupon: '.$name)->assertSee('MINE10');
         $web()->postJson('/api/v1/partner/promo/check', ['code' => 'MINE10', 'context' => 'products', 'items' => [['slug' => $theirs->slug, 'quantity' => 1]]])
             ->assertJsonPath('data.ok', false)->assertJsonPath('data.coupon_store.id', $a->id);
     }
