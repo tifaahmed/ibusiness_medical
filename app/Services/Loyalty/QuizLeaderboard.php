@@ -179,15 +179,11 @@ class QuizLeaderboard
             ->selectRaw('loyalty_transactions.user_id as user_id, users.name as name, SUM(loyalty_transactions.points) as points');
     }
 
-    /** «محمد أحمد علي» → «محمد ع.» */
+    /** The list is public, so a name is never shown: «محمد أحمد علي» → «م••••», one word the same. */
     public static function display(string $name): string
     {
-        $parts = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $name = trim($name);
 
-        if (count($parts) === 0) {
-            return '—';
-        }
-
-        return count($parts) === 1 ? $parts[0] : $parts[0].' '.mb_substr(end($parts), 0, 1).'.';
+        return $name === '' ? '—' : mb_substr($name, 0, 1).'••••';
     }
 }

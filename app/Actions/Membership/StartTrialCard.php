@@ -2,6 +2,7 @@
 
 namespace App\Actions\Membership;
 
+use App\Models\ErasedPhone;
 use App\Models\MemberLog;
 use App\Models\Membership;
 use App\Models\TrialClaim;
@@ -57,6 +58,10 @@ class StartTrialCard
         }
 
         $this->assertNotTaken($user, $phone);
+
+        if (ErasedPhone::has($phone)) {
+            throw $this->refuse('phone', self::REASON_PHONE_TAKEN, 'The free trial was already used on this number. Please contact customer service.');
+        }
 
         try {
             $card = DB::transaction(function () use ($user, $name, $phone, $existing, $request) {

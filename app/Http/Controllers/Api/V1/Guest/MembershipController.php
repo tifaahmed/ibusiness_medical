@@ -50,8 +50,15 @@ class MembershipController extends Controller
             })
             ->firstOrFail();
 
-        return response()->json([
-            'membership' => (new MembershipResource($membershipModel))->toArray($request),
-        ]);
+        $data = (new MembershipResource($membershipModel))->resolve($request);
+
+        if (! \App\Support\CardViewer::isFamily($request, $membershipModel)) {
+            // Anyone can type a card number: answer validity, plan and expiry, never the person.
+            $data = \App\Support\CardViewer::redact($data);
+        } else {
+            $data = \App\Support\FamilyPrivacy::forLookup($data, $request->user('sanctum'), $membershipModel);
+        }
+
+        return response()->json(['membership' => $data])->header('Cache-Control', 'private, no-store');
     }
 }

@@ -14,6 +14,14 @@ class MemberPasswordTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // These cover the answers old builds got; PhoneCheckNeutralTest covers the neutral one.
+        config(['privacy.phone_check_neutral' => false]);
+    }
+
     /** @test */
     public function a_member_sets_a_password_then_signs_in_by_phone_or_card_number(): void
     {

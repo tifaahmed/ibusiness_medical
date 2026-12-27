@@ -45,6 +45,9 @@ class TrialCardTest extends TestCase
     {
         parent::setUp();
 
+        // These cover the answers old builds got; PhoneCheckNeutralTest covers the neutral one.
+        config(['privacy.phone_check_neutral' => false]);
+
         $this->showAllPaymentMethods();
 
         Cache::flush();

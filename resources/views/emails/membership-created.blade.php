@@ -104,14 +104,14 @@
             
             <div class="membership-details">
                 <p style="margin: 0 0 12px 0;"><strong>Email:</strong> <span>{{ $user->email }}</span></p>
-                <p style="margin: 0 0 12px 0;"><strong>Password:</strong> <span style="font-family: monospace; background-color: #f0f0f0; padding: 4px 8px; border-radius: 4px; font-weight: 600; color: #5B2C8F;">{{ $plainPassword }}</span></p>
+                <p style="margin: 0 0 12px 0;"><strong>Sign in:</strong> with your phone number — we send you a code by SMS.</p>
                 <p style="margin: 0 0 12px 0;"><strong>Membership Number:</strong> <span>{{ $membership->membership_number }}</span></p>
                 <p style="margin: 0 0 12px 0;"><strong>Registration Date:</strong> <span>{{ $membership->registration_date->format('F d, Y') }}</span></p>
                 <p style="margin: 0;"><strong>Expiration Date:</strong> <span>{{ $membership->expiration_date->format('F d, Y') }}</span></p>
             </div>
             
             <div class="content" style="background-color: #fff3cd; border-left: 4px solid #F1C13E; padding: 15px; border-radius: 4px; margin: 20px 0;">
-                <strong style="color: #5B2C8F;">Important:</strong> Please save your login credentials. You can use your email and the password above to log in to your account.
+                <strong style="color: #5B2C8F;">Important:</strong> Your card number is not a password. You can choose a password after you sign in.
             </div>
             
             <div class="content">

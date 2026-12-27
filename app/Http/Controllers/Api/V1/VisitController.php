@@ -15,6 +15,12 @@ class VisitController extends Controller
 {
     public function store(StoreVisitRequest $request, RecordVisitAction $record): JsonResponse
     {
+        // Screens opened in the iPhone app are not stored (owner decision 2026-12-27). iOS 1.0.4 still
+        // sends them, so it gets the same success answer and nothing is written.
+        if ($request->isMobile() && $request->input('platform') === 'ios') {
+            return response()->json(['ok' => true, 'id' => null], 201);
+        }
+
         try {
             // Verified identity only: a Sanctum token the caller holds (the app's own,
             // or the member token the website forwards). Typed phone/email never link.

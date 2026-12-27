@@ -31,6 +31,9 @@ class GuestTrialJourneyTest extends TestCase
     {
         parent::setUp();
 
+        // These cover the answers old builds got; PhoneCheckNeutralTest covers the neutral one.
+        config(['privacy.phone_check_neutral' => false]);
+
         Cache::flush();
         SiteSettings::put(OtpSettings::SMS_ENABLED, false, Setting::TYPE_BOOLEAN);
         SiteSettings::put(MembershipPlan::PRICE, 600, Setting::TYPE_NUMBER);

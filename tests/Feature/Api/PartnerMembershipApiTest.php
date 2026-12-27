@@ -25,10 +25,16 @@ class PartnerMembershipApiTest extends TestCase
     }
 
     /**
-     * Call the lookup endpoint with the shared key attached.
+     * Call the lookup endpoint with the shared key attached, as the card's owner forwarded by the website: the person is
+     * answered only to the family (the refusal is in `CardLookupPrivacyTest`).
      */
     private function lookup(string $membershipNumber, ?string $key = self::KEY): \Illuminate\Testing\TestResponse
     {
+        $owner = Membership::query()->where('membership_number', $membershipNumber)->first()?->user;
+        if ($owner !== null) {
+            \Laravel\Sanctum\Sanctum::actingAs($owner);
+        }
+
         return $this->getJson(
             '/api/v1/partner/memberships/'.rawurlencode($membershipNumber),
             $key === null ? [] : ['X-Api-Key' => $key],

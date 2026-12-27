@@ -53,6 +53,7 @@
             {{ locale === 'ar' ? 'EN' : 'عربي' }}
           </button>
           <Link
+            v-if="$page.props.canRecordUsage"
             :href="route('guest.membership-usage.create', membership.slug)"
             class="shrink-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-md text-xs sm:text-sm font-medium transition-all bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 h-8 sm:h-10 px-3 sm:px-4 py-1.5 sm:py-2"
           >
@@ -122,7 +123,7 @@
 
         <!-- Compact member info grid -->
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          <div>
+          <div v-if="membership.user?.name">
             <label class="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase">{{ t.member_name || 'Name' }}</label>
             <p class="text-sm sm:text-base font-bold text-card-foreground mt-0.5 truncate">{{ membership.user?.name || 'N/A' }}</p>
             <p v-if="membership.job_title" class="text-[10px] sm:text-xs text-muted-foreground truncate">{{ membership.job_title }}</p>

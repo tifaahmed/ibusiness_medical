@@ -177,11 +177,20 @@ class PaymobClient
     {
         $subscription->loadMissing('membership.user');
         $user = $subscription->membership?->user;
+        // A card number alone opens this payment: a stranger's attempt never carries the holder's name, phone or e-mail.
+        $family = $this->request !== null && $subscription->membership !== null
+            && \App\Support\CardViewer::isFamily($this->request, $subscription->membership);
         $amount = (int) round(((float) $subscription->amount) * 100);
         $name = preg_split('/\s+/u', trim((string) ($user?->name ?: 'Member')), 2) ?: [];
         $first = $name[0] ?: 'Member';
         $last = $name[1] ?? 'NA';
         $email = filled($subscription->email) ? $subscription->email : ($user?->email ?: self::NO_EMAIL);
+        $phone = $user?->phone ?: 'NA';
+
+        if (! $family) {
+            [$first, $last, $phone] = ['NA', 'NA', 'NA'];
+            $email = (string) $this->request?->input('email') ?: self::NO_EMAIL;
+        }
 
         $body = [
             'amount' => $amount,
@@ -195,7 +204,7 @@ class PaymobClient
             ]],
             'billing_data' => [
                 'first_name' => $first, 'last_name' => $last,
-                'phone_number' => $user?->phone ?: 'NA', 'email' => $email,
+                'phone_number' => $phone, 'email' => $email,
                 'country' => 'EG', 'state' => 'NA', 'city' => 'NA', 'street' => 'NA',
                 'building' => 'NA', 'floor' => 'NA', 'apartment' => 'NA',
             ],

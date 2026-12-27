@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Visitor\RecordVisitAction;
 use App\Enums\User\UserRoleEnum;
 use App\Models\Membership;
 use App\Models\PageVisit;
@@ -59,32 +60,79 @@ class VisitorTrackingTest extends TestCase
         $this->assertSame($product->id, PageVisit::firstOrFail()->product_id);
     }
 
-    public function test_later_hits_enrich_the_same_visitor_and_never_wipe_what_is_known(): void
+    private function app_(array $body, array $headers = [])
     {
-        $this->web(['ip_address' => '41.1.2.3', 'latitude' => 30.04, 'longitude' => 31.23])->assertCreated();
-        $this->web(['phone' => '01062587475', 'email' => 'a@b.co', 'name' => 'Sara'])->assertCreated();
+        return $this->withHeaders($headers)->postJson('/api/v1/mobile/visits', $body + ['visitor_key' => 'app-visitor-0001', 'platform' => 'android', 'page' => 'home']);
+    }
+
+    public function test_later_app_hits_enrich_the_same_visitor_and_never_wipe_what_is_known(): void
+    {
+        $this->app_(['latitude' => 30.04, 'longitude' => 31.23])->assertCreated();
+        $this->app_(['phone' => '01062587475', 'email' => 'a@b.co', 'name' => 'Sara'])->assertCreated();
 
         $this->assertSame(1, Visitor::count());
         $visitor = Visitor::first();
         $this->assertSame('01062587475', $visitor->phone);
         $this->assertSame(30.04, $visitor->latitude);
-        $this->assertSame('41.1.2.3', $visitor->ip_address);
         $this->assertSame(2, $visitor->visits_count);
         $this->assertNull($visitor->user_id, 'a typed phone is a claim, never a verified member');
     }
 
-    public function test_a_bearer_token_links_the_visitor_to_the_member(): void
+    public function test_a_bearer_token_links_an_app_visitor_to_the_member(): void
     {
         $user = User::factory()->create(['phone' => '01062587475']);
         Membership::factory()->create(['user_id' => $user->id, 'is_active' => true, 'is_visible' => true]);
         $token = $user->createToken('t')->plainTextToken;
 
-        $this->web([], ['Authorization' => 'Bearer '.$token])->assertCreated();
+        $this->app_([], ['Authorization' => 'Bearer '.$token])->assertCreated();
 
         $visitor = Visitor::first();
         $this->assertSame($user->id, $visitor->user_id);
         $this->assertNotNull($visitor->membership_id);
         $this->assertSame($user->id, PageVisit::first()->user_id);
+    }
+
+    public function test_a_website_view_keeps_no_identity_and_no_position(): void
+    {
+        $user = User::factory()->create(['phone' => '01062587475']);
+        $token = $user->createToken('t')->plainTextToken;
+
+        $this->web([
+            'name' => 'Sara', 'phone' => '01062587475', 'email' => 'a@b.co', 'latitude' => 30.04, 'longitude' => 31.23,
+            'url' => 'https://deilar.com/ar/stores?lat=30.04&lng=31.23&page=2', 'referrer' => 'https://deilar.com/ar/facility?lat=30.04&lng=31.23',
+        ], ['Authorization' => 'Bearer '.$token])->assertCreated();
+
+        $visitor = Visitor::firstOrFail();
+        foreach (['name', 'phone', 'email', 'user_id', 'membership_id', 'latitude', 'longitude'] as $column) {
+            $this->assertNull($visitor->$column, $column);
+        }
+        $visit = PageVisit::firstOrFail();
+        $this->assertNull($visit->user_id);
+        $this->assertNull($visit->latitude);
+        $this->assertSame('https://deilar.com/ar/stores?page=2', $visit->url);
+        $this->assertSame('https://deilar.com/ar/facility', $visit->referrer);
+    }
+
+    public function test_old_visits_go_and_old_website_rows_are_scrubbed_only_with_apply(): void
+    {
+        $this->web([])->assertCreated();
+        $this->web(['visitor_key' => 'web-visitor-0002'])->assertCreated();
+        DB::table('visitors')->where('visitor_key', 'web-visitor-0001')->update(['phone' => '01062587475', 'latitude' => 30.1]);
+        DB::table('page_visits')->update(['latitude' => 30.1, 'url' => 'https://deilar.com/ar/stores?lat=30.1&lng=31.1']);
+        $old = DB::table('visitors')->where('visitor_key', 'web-visitor-0002')->value('id');
+        DB::table('visitors')->where('id', $old)->update(['last_seen_at' => now()->subDays(91)]);
+        DB::table('page_visits')->where('visitor_id', $old)->update(['visited_at' => now()->subDays(91)]);
+
+        $this->artisan('privacy:prune-logs')->assertSuccessful();
+        $this->assertSame(2, PageVisit::count());
+        $this->assertSame('01062587475', Visitor::where('visitor_key', 'web-visitor-0001')->value('phone'));
+
+        $this->artisan('privacy:prune-logs', ['--apply' => true])->assertSuccessful();
+        $this->assertSame(1, PageVisit::count());
+        $this->assertSame(1, Visitor::count());
+        $this->assertNull(Visitor::first()->phone);
+        $this->assertNull(PageVisit::first()->latitude);
+        $this->assertSame('https://deilar.com/ar/stores', PageVisit::first()->url);
     }
 
     public function test_the_app_route_needs_a_platform_and_uses_the_request_ip(): void
@@ -100,6 +148,37 @@ class VisitorTrackingTest extends TestCase
         $this->assertNotSame('1.1.1.1', $visitor->ip_address, 'an app caller cannot choose the IP it is recorded under');
     }
 
+    /** An iPhone visit stored before the app route stopped keeping them. */
+    private function oldIos(array $data): void
+    {
+        app(RecordVisitAction::class)->handle($data + ['visitor_key' => 'ios-visitor-0001', 'source' => 'ios', 'ip_address' => '41.1.2.3']);
+    }
+
+    public function test_iphone_screens_get_a_success_answer_and_nothing_is_stored(): void
+    {
+        $token = User::factory()->create()->createToken('app')->plainTextToken;
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$token])->postJson('/api/v1/mobile/visits', [
+            'visitor_key' => 'ios-visitor-0001', 'platform' => 'ios', 'page' => 'home', 'latitude' => 30.04, 'longitude' => 31.23,
+        ])->assertCreated()->assertJsonPath('ok', true);
+
+        $this->assertSame(0, PageVisit::count());
+        $this->assertSame(0, Visitor::count());
+    }
+
+    public function test_old_iphone_visits_are_removed_only_with_apply(): void
+    {
+        $this->oldIos(['page' => 'home']);
+        $this->app_([])->assertCreated();
+
+        $this->artisan('privacy:prune-logs')->assertSuccessful();
+        $this->assertSame(2, PageVisit::count());
+
+        $this->artisan('privacy:prune-logs', ['--apply' => true])->assertSuccessful();
+        $this->assertSame(['android'], PageVisit::pluck('source')->all());
+        $this->assertSame(['android'], Visitor::pluck('source')->all());
+    }
+
     public function test_partner_route_is_key_gated(): void
     {
         config(['services.partner_api.key' => 'k']);
@@ -110,7 +189,7 @@ class VisitorTrackingTest extends TestCase
     {
         $product = $this->product();
         $this->web(['subject_type' => 'product', 'subject_slug' => 'honey', 'phone' => '0100'])->assertCreated();
-        $this->postJson('/api/v1/mobile/visits', ['visitor_key' => 'ios-visitor-0001', 'platform' => 'ios', 'page' => 'product', 'subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
+        $this->oldIos(['page' => 'product', 'subject_type' => 'product', 'subject_slug' => 'honey']);
 
         $admin = User::factory()->create();
         $role = Role::findOrCreate(UserRoleEnum::SUPER_ADMIN, 'web');
@@ -133,7 +212,7 @@ class VisitorTrackingTest extends TestCase
         $this->web(['subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
         $this->web(['subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
         $this->postJson('/api/v1/mobile/visits', ['visitor_key' => 'android-visitor-0001', 'platform' => 'android', 'page' => 'product', 'subject_type' => 'product', 'subject_slug' => 'honey'])->assertCreated();
-        $this->postJson('/api/v1/mobile/visits', ['visitor_key' => 'ios-visitor-0001', 'platform' => 'ios', 'page' => 'home'])->assertCreated();
+        $this->oldIos(['page' => 'home']);
 
         $admin = User::factory()->create();
         $role = Role::findOrCreate(UserRoleEnum::SUPER_ADMIN, 'web');
@@ -197,7 +276,7 @@ class VisitorTrackingTest extends TestCase
         $gov->boundary = ['type' => 'Polygon', 'coordinates' => [[[31.0, 30.0], [32.0, 30.0], [32.0, 31.0], [31.0, 31.0], [31.0, 30.0]]]];
         $gov->save();
 
-        $this->web(['latitude' => 30.5, 'longitude' => 31.5])->assertCreated();
+        $this->app_(['latitude' => 30.5, 'longitude' => 31.5])->assertCreated();
 
         $this->assertSame($gov->id, Visitor::first()->governorate_id);
         $this->assertSame($gov->id, PageVisit::first()->governorate_id);

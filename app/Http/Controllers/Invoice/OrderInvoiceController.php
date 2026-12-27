@@ -20,6 +20,10 @@ class OrderInvoiceController extends BaseController
 {
     public function __invoke(Request $request, string $orderCode, ?int $shipment = null): View
     {
+        // The link carries its own proof; staff open any invoice from the dashboard session.
+        abort_if(config('privacy.invoice_signed_links') && ! $request->hasValidSignatureWhileIgnoring(['lang'])
+            && ! (bool) $request->user()?->roles()->exists(), 404);
+
         $order = Order::query()->where('order_code', $orderCode)->with(['products', 'shipments', 'parts', 'promo.ownerStore'])->firstOrFail();
         $lang = $request->query('lang') === 'en' ? 'en' : 'ar';
 

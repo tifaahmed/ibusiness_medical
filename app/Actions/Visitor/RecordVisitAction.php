@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Models\Visitor;
 use App\Support\UserAgentInfo;
+use App\Support\VisitUrl;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,17 @@ class RecordVisitAction
         $visitedAt = ! empty($d['visited_at']) ? Carbon::parse($d['visited_at'])->setTimezone(config('app.timezone')) : now();
         if ($visitedAt->isFuture()) {
             $visitedAt = now();
+        }
+
+        // A website view keeps no identity and no position, whatever the site sends (owner decision 2026-12-27).
+        if ($d['source'] === 'web') {
+            unset($d['name'], $d['phone'], $d['email'], $d['latitude'], $d['longitude'], $d['accuracy'], $d['governorate_name'], $d['city_name']);
+            $verifiedUser = null;
+        }
+        foreach (['url', 'referrer'] as $field) {
+            if (isset($d[$field])) {
+                $d[$field] = VisitUrl::withoutCoordinates($d[$field]);
+            }
         }
 
         return DB::transaction(function () use ($d, $verifiedUser, $visitedAt) {

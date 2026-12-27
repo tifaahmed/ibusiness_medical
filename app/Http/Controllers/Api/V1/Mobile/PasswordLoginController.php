@@ -40,6 +40,10 @@ class PasswordLoginController extends Controller
 
         $user = $byCard ? CardLoginController::findCard(trim((string) $data['card_number']))?->user : $this->otp->findMember((string) $data['phone']);
 
+        if (! $byCard && config('privacy.phone_check_neutral') && (! $user instanceof User || ! $user->hasMemberPassword())) {
+            return $this->unknownPhone((string) $data['phone']);
+        }
+
         if (! $user instanceof User || ! $user->hasMemberPassword()) {
             return response()->json(['reason' => 'no_password', 'message' => __('auth.no_member_password')], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -51,7 +55,7 @@ class PasswordLoginController extends Controller
             return $this->locked($key);
         }
 
-        if (! Hash::check($data['password'], (string) $user->password)) {
+        if (! \App\Support\PasswordSignIn::allows($user, $data['password'])) {
             RateLimiter::hit($key, MemberPassword::LOCK_SECONDS);
             Log::warning('Member password sign-in failed.', ['user_id' => $user->id, 'by' => $byCard ? 'card' : 'phone', 'ip' => $request->ip()]);
 
@@ -68,6 +72,22 @@ class PasswordLoginController extends Controller
         RateLimiter::clear($key);
 
         return $this->signIn->signedIn($user);
+    }
+
+    /** A phone with no account or no password answers like a wrong password, with its own count of tries. */
+    private function unknownPhone(string $phone): JsonResponse
+    {
+        $key = 'member-password-phone:'.PhoneNumbers::national($phone);
+        RateLimiter::hit($key, MemberPassword::LOCK_SECONDS);
+
+        if (RateLimiter::tooManyAttempts($key, MemberPassword::MAX_ATTEMPTS)) {
+            return $this->locked($key);
+        }
+
+        return response()->json([
+            'reason' => 'invalid_password', 'message' => __('auth.member_password_wrong'),
+            'attempts_left' => RateLimiter::remaining($key, MemberPassword::MAX_ATTEMPTS),
+        ], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     private function locked(string $key): JsonResponse

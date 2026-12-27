@@ -16,7 +16,9 @@ final class TrialHistory
     public static function afterSave(Membership $m): void
     {
         try {
-            $wasTrial = $m->wasRecentlyCreated ? false : self::originalPlan($m) === Membership::PLAN_TRIAL;
+            // `wasRecentlyCreated` stays true for as long as this object lives: a later save of it is not a creation.
+            $created = $m->wasRecentlyCreated && ! MembershipTrial::query()->where('membership_id', $m->id)->exists();
+            $wasTrial = $created ? false : self::originalPlan($m) === Membership::PLAN_TRIAL;
             $isTrial = $m->plan === Membership::PLAN_TRIAL;
             $oldEnd = $wasTrial ? ($m->getOriginal('trial_ends_at') ?? $m->getOriginal('expiration_date')) : null;
             $newEnd = $m->trialEndsOn();

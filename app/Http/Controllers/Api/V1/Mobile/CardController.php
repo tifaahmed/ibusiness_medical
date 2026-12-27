@@ -11,10 +11,10 @@ use Illuminate\Http\Request;
 /**
  * "See my card" by membership number, no sign-in — the app's second way in.
  *
- * Same trust model as the public member-card page on the web (the number is
- * the key), but the answer is cut down to what the card screen draws: no
- * email, no phone, no national id, no dates of birth. Throttled at the route
- * because the number is a guessable key.
+ * The number is a guessable key, so without a sign-in the answer says only
+ * whether the card is valid, its plan and its expiry: `holder` is empty and
+ * `members` is [] (the keys stay for app builds already installed). Throttled
+ * at the route, and repeated unknown numbers are blocked.
  */
 class CardController extends Controller
 {
@@ -29,7 +29,13 @@ class CardController extends Controller
 
         abort_unless($membership, 404);
 
-        $members = $membership->relatives()
+        // Names only for a signed-in member of this family card (see CardViewer).
+        $family = \App\Support\CardViewer::isFamily($request, $membership);
+
+        $head = $membership->parent_membership_id ? $membership->parent : $membership;
+        $waiting = \App\Support\FamilyPrivacy::role($request->user('sanctum'), $head) === \App\Support\FamilyPrivacy::WAITING;
+
+        $members = ! $family || $waiting ? [] : $membership->relatives()
             ->with('user:id,name')
             ->where('is_active', true)
             ->orderBy('created_at')
@@ -48,7 +54,7 @@ class CardController extends Controller
             'valid_to' => $membership->expiration_date?->format('Y-m-d'),
             /* Only whether a phone is attached (never which): a card without one is asked to add it. */
             'has_phone' => \App\Support\PhoneNumbers::national((string) $membership->user?->phone) !== null,
-            'holder' => (string) ($membership->user?->name ?? ''),
+            'holder' => $family ? (string) ($membership->user?->name ?? '') : '',
             'members' => $members,
         ], 0)->header('Cache-Control', 'private, no-store');
     }

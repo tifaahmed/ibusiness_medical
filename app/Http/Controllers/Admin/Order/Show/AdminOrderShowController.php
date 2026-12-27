@@ -59,7 +59,7 @@ class AdminOrderShowController extends BaseController
                 'delivery_profit' => (float) $s->delivery_profit,
                 'price_source' => $s->price_source,
                 'delivery_free_reason' => $s->delivery_free_reason,
-                'invoice_url' => route('invoice.show', ['orderCode' => $orderModel->order_code, 'shipment' => $s->id]),
+                'invoice_url' => \Illuminate\Support\Facades\URL::signedRoute('invoice.show', ['orderCode' => $orderModel->order_code, 'shipment' => $s->id]),
             ])->values()->all(),
             /* One row per store that fulfils part of the order, each with its own statuses (the overall ones are derived from these). */
             'parts' => $orderModel->parts()->where('items_count', '>', 0)->get()->map(fn ($p) => [
@@ -75,7 +75,7 @@ class AdminOrderShowController extends BaseController
                 'tracking_number' => $p->tracking_number,
                 'cancel_reason' => $p->cancel_reason,
             ])->values()->all(),
-            'invoiceAllUrl' => route('invoice.show', ['orderCode' => $orderModel->order_code]),
+            'invoiceAllUrl' => \Illuminate\Support\Facades\URL::signedRoute('invoice.show', ['orderCode' => $orderModel->order_code]),
         ]);
     }
 

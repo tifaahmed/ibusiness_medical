@@ -29,6 +29,11 @@ final class OtpMasterCode
 
     public static function active(): bool
     {
+        // Never in production, whatever the setting says.
+        if (app()->isProduction()) {
+            return false;
+        }
+
         if (SiteSettings::get(self::ENABLED, false) !== true || (string) SiteSettings::get(self::HASH, '') === '') {
             return false;
         }
@@ -98,6 +103,6 @@ final class OtpMasterCode
             'created_at' => now(),
         ]);
 
-        Log::warning('Master login code '.$action, ['by' => $adminId, 'phone' => $phoneMasked]);
+        Log::warning('Login code override: '.$action, ['by' => $adminId, 'phone' => $phoneMasked]);
     }
 }

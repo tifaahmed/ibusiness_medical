@@ -36,3 +36,11 @@ Schedule::command('loyalty:expire-points')
 Schedule::command('push:send-scheduled')
     ->everyMinute()
     ->withoutOverlapping(30);
+
+// Log retention (90 days of visits, 30 days of crash reports, old phones masked). Off unless PRIVACY_PRUNE_LOGS=true.
+if (config('privacy.prune_logs')) {
+    Schedule::command('privacy:prune-logs --apply')->dailyAt('02:30')->timezone(config('app.timezone'))->withoutOverlapping();
+}
+
+// The hash of an erased account's phone is kept for ERASED_PHONE_MONTHS only.
+Schedule::call(fn () => \App\Models\ErasedPhone::prune())->name('erased-phones-prune')->dailyAt('02:40');

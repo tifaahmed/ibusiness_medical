@@ -66,6 +66,7 @@ return [
         ],
 
         'single' => [
+            'tap' => [\App\Logging\MaskPersonalData::class],
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -73,6 +74,7 @@ return [
         ],
 
         'daily' => [
+            'tap' => [\App\Logging\MaskPersonalData::class],
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -102,6 +104,7 @@ return [
         ],
 
         'stderr' => [
+            'tap' => [\App\Logging\MaskPersonalData::class],
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,
@@ -134,24 +137,30 @@ return [
          * The PERMANENT failure file: every API answer of 400+ (LogApiFailures),
          * every app/website crash report (ClientErrorController) and — through
          * `failures_errors` in the stack — every error-level line from anywhere.
-         * Not rotated and never pruned, so a failure can be fixed days later;
+         * One file a day, kept 30 days, personal data masked;
          * read it with `php artisan logs:failures`. One JSON object per line.
          */
         'failures' => [
-            'driver' => 'single',
+            'tap' => [\App\Logging\MaskPersonalData::class],
+            'driver' => 'daily',
+            'days' => 30,
             'path' => storage_path('logs/failures.log'),
             'level' => 'debug',
             'formatter' => \Monolog\Formatter\JsonFormatter::class,
         ],
 
         'mobile_api' => [
-            'driver' => 'single',
+            'tap' => [\App\Logging\MaskPersonalData::class],
+            'driver' => 'daily',
+            'days' => 7,
             'path' => storage_path('logs/mobile-api.log'),
             'level' => 'info',
         ],
 
         'failures_errors' => [
-            'driver' => 'single',
+            'tap' => [\App\Logging\MaskPersonalData::class],
+            'driver' => 'daily',
+            'days' => 30,
             'path' => storage_path('logs/failures.log'),
             'level' => 'error',
             'formatter' => \Monolog\Formatter\JsonFormatter::class,
@@ -171,6 +180,7 @@ return [
         ],
 
         'emergency' => [
+            'tap' => [\App\Logging\MaskPersonalData::class],
             'path' => storage_path('logs/laravel.log'),
         ],
 

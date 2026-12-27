@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Partner;
 
+use App\Support\PhoneNumbers;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Actions\Payment\SendOrderReceipt;
 use App\Actions\Payment\StartPaymobPayment;
 use App\Actions\Payment\SwitchOrderToOnlinePayment;
@@ -394,7 +396,7 @@ class OrderController extends Controller
      */
     public function pay(Request $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json(['message' => 'No order with that code.'], Response::HTTP_NOT_FOUND);
@@ -445,7 +447,7 @@ class OrderController extends Controller
      */
     public function cancel(Request $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json(['message' => 'No order with that code.'], Response::HTTP_NOT_FOUND);
@@ -517,7 +519,7 @@ class OrderController extends Controller
      */
     public function show(Request $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json([
@@ -550,7 +552,7 @@ class OrderController extends Controller
     public function hide(Request $request, string $orderCode): JsonResponse
     {
         $request->validate(['confirm' => ['required', 'accepted']]);
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json(['message' => 'No order with that code.'], Response::HTTP_NOT_FOUND);
@@ -589,7 +591,7 @@ class OrderController extends Controller
 
     public function receipt(StoreOrderReceiptRequest $request, string $orderCode): JsonResponse
     {
-        $order = Order::findByCode($orderCode);
+        $order = $this->orderFor($request, $orderCode);
 
         if ($order === null) {
             return response()->json([
@@ -652,5 +654,53 @@ class OrderController extends Controller
         return response()->json([
             'order' => new OrderResource($order->fresh()->load('products', 'shipments')),
         ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * The order behind a code, only for someone who may act on it: a guest order opens by its code; an account's
+     * order also needs that account's token. iCafe orders are filed under an account made from the phone number,
+     * and its storefront holds no token, so they keep opening by code on the key-gated partner routes.
+     * Refused = "not found", so a code reveals nothing.
+     */
+    private function orderFor(Request $request, string $orderCode): ?Order
+    {
+        $order = Order::findByCode($orderCode);
+
+        // iCafe's server calls for its own buyers, who have no account and whose phone it does not send.
+        if ($order === null || ($order->source === Order::SOURCE_ICAFE && $request->is('api/v1/partner/*'))) {
+            return $order;
+        }
+
+        if ($order->user_id !== null) {
+            return ! config('privacy.account_orders_need_owner') || $request->user('sanctum')?->id === $order->user_id ? $order : null;
+        }
+
+        return ! config('privacy.guest_orders_need_phone') || $this->provesPhone($request, $order) ? $order : null;
+    }
+
+    /** The full phone the guest order was placed with. Wrong numbers are counted per order, so it cannot be guessed. */
+    private function provesPhone(Request $request, Order $order): bool
+    {
+        $typed = (string) ($request->header('X-Order-Phone') ?: $request->input('phone'));
+
+        if ($typed === '') {
+            return false;
+        }
+
+        $key = 'guest-order-phone:'.$order->id;
+
+        if (RateLimiter::tooManyAttempts($key, 10)) {
+            return false;
+        }
+
+        $digits = fn (string $phone): string => substr((string) preg_replace('/\D/', '', PhoneNumbers::foldDigits($phone)), -10);
+
+        if (strlen($digits($typed)) === 10 && hash_equals($digits((string) $order->customer_phone), $digits($typed))) {
+            return true;
+        }
+
+        RateLimiter::hit($key, 900);
+
+        return false;
     }
 }

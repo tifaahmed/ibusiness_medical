@@ -164,6 +164,11 @@ final class Referrals
             return ['ok' => false, 'reason' => 'disabled', 'card' => null];
         }
 
+        /* A person who erased an account and came back is not a new member. */
+        if (\App\Models\ErasedPhone::has($member->phone)) {
+            return ['ok' => false, 'reason' => 'already_referred', 'card' => null];
+        }
+
         /* Only individuals can enter a code: a company card never gets the referral discount. */
         if (Membership::query()->where('user_id', $member->id)->where('membership_number', 'not like', 'REG-%')->where('member_kind', Membership::KIND_COMPANY)->exists()) {
             return ['ok' => false, 'reason' => 'company', 'card' => null];

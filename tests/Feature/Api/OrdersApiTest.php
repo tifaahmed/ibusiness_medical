@@ -36,6 +36,9 @@ class OrdersApiTest extends TestCase
     {
         parent::setUp();
 
+        // These cover ordering itself, as old app builds call it; GuestOrderAccessTest covers the phone rule.
+        config(['privacy.guest_orders_need_phone' => false]);
+
         config(['services.partner_api.key' => self::KEY]);
 
         // Cash on delivery and wallet transfer are off until the admin turns them on (and gives a wallet number).

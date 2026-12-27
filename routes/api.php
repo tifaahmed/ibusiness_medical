@@ -111,10 +111,10 @@ Route::prefix('v1')
          * and a way to pay for it, without signing in. See `CardSubscriptionController`.
          */
         Route::get('/card/{number}/status', [V1CardSubscriptionController::class, 'status'])
-            ->middleware('throttle:60,1,api.card.status')
+            ->middleware(['throttle:60,1,api.card.status', \App\Http\Middleware\ThrottleCardGuessing::class])
             ->name('card.status');
         Route::post('/card/{number}/subscribe', [V1CardSubscriptionController::class, 'subscribe'])
-            ->middleware('throttle:10,1,api.card.subscribe')
+            ->middleware(['throttle:10,1,api.card.subscribe', \App\Http\Middleware\ThrottleCardGuessing::class])
             ->name('card.subscribe');
 
         Route::get('/home', V1HomeController::class)->name('home');
@@ -202,7 +202,7 @@ Route::prefix('v1')
                 ->middleware('throttle:10,1,api.auth.otp.request')
                 ->name('auth.otp.request');
             Route::post('/auth/phone-check', [V1PartnerOtpAuthController::class, 'lookup'])
-                ->middleware('throttle:20,1,api.auth.phone.check')
+                ->middleware(['throttle:6,1,api.auth.phone.check', 'throttle:60,60,api.auth.phone.check.hour'])
                 ->name('auth.phone.check');
             Route::post('/auth/otp/verify', [V1PartnerOtpAuthController::class, 'verify'])
                 ->middleware('throttle:10,1,api.auth.otp.verify')
@@ -215,7 +215,7 @@ Route::prefix('v1')
                 ->middleware('throttle:10,1,api.auth.card.otp')->name('auth.card.otp');
             /* The masked phone ON a card (last 4 digits only), BEFORE any code is texted, so the holder can check it is theirs. Sends nothing. */
             Route::post('/auth/card/phone-hint', [V1MobileCardLoginController::class, 'phoneHint'])
-                ->middleware('throttle:10,1,api.auth.card.hint')->name('auth.card.hint');
+                ->middleware(['throttle:5,1,api.auth.card.hint', 'throttle:30,60,api.auth.card.hint.hour'])->name('auth.card.hint');
             Route::post('/auth/card/otp/verify', [V1MobileCardLoginController::class, 'verify'])
                 ->middleware('throttle:10,1,api.auth.card.verify')->name('auth.card.verify');
             Route::post('/auth/card/phone', [V1MobileCardLoginController::class, 'requestPhone'])
@@ -301,7 +301,7 @@ Route::prefix('v1')
                 ->middleware(['auth:sanctum', 'throttle:10,1,api.relative-fees.store'])->name('relative-fees.store');
 
             Route::get('/card/{number}', [V1MobileCardController::class, 'show'])
-                ->middleware('throttle:20,1,api.card.show')
+                ->middleware(['throttle:20,1,api.card.show', \App\Http\Middleware\ThrottleCardGuessing::class])
                 ->name('card.show');
 
             Route::get('/map-pins', [V1MobileFacilityController::class, 'pins'])->name('map-pins');
@@ -395,14 +395,14 @@ Route::prefix('v1')
         Route::get('/products', [V1ProductController::class, 'index'])->name('products.index');
         Route::get('/products/{product:slug}', [V1ProductController::class, 'show'])->name('products.show');
 
-        Route::post('/membership/lookup', [V1MembershipController::class, 'lookup'])->name('membership.lookup');
-        Route::get('/memberships/{membership}', [V1MembershipController::class, 'show'])->name('membership.show');
-        Route::get('/memberships/{membership}/card', [V1MembershipCardController::class, 'show'])->name('membership.card.show');
-        Route::get('/memberships/{membership}/card/back', [V1MembershipCardController::class, 'showBack'])->name('membership.card.showBack');
-        Route::get('/memberships/{membership}/card/url', [V1MembershipCardController::class, 'url'])->name('membership.card.url');
+        Route::post('/membership/lookup', [V1MembershipController::class, 'lookup'])->name('membership.lookup')->middleware(['throttle:20,1,api.membership.lookup', \App\Http\Middleware\ThrottleCardGuessing::class]);
+        Route::get('/memberships/{membership}', [V1MembershipController::class, 'show'])->name('membership.show')->middleware(['throttle:60,1,api.membership.show', \App\Http\Middleware\ThrottleCardGuessing::class]);
+        Route::get('/memberships/{membership}/card', [V1MembershipCardController::class, 'show'])->name('membership.card.show')->middleware(['throttle:60,1,api.membership.card.show', \App\Http\Middleware\ThrottleCardGuessing::class]);
+        Route::get('/memberships/{membership}/card/back', [V1MembershipCardController::class, 'showBack'])->name('membership.card.showBack')->middleware(['throttle:60,1,api.membership.card.showBack', \App\Http\Middleware\ThrottleCardGuessing::class]);
+        Route::get('/memberships/{membership}/card/url', [V1MembershipCardController::class, 'url'])->name('membership.card.url')->middleware(['throttle:60,1,api.membership.card.url', \App\Http\Middleware\ThrottleCardGuessing::class]);
 
-        Route::get('/memberships/{membership}/usage/options', [V1MembershipUsageController::class, 'options'])->name('membership.usage.options');
-        Route::post('/memberships/{membership}/usage', [V1MembershipUsageController::class, 'store'])->name('membership.usage.store');
+        Route::get('/memberships/{membership}/usage/options', [V1MembershipUsageController::class, 'options'])->name('membership.usage.options')->middleware(['throttle:30,1,api.membership.usage.options', \App\Http\Middleware\ThrottleCardGuessing::class, \App\Http\Middleware\EnsureUsageProvider::class]);
+        Route::post('/memberships/{membership}/usage', [V1MembershipUsageController::class, 'store'])->name('membership.usage.store')->middleware(['throttle:10,1,api.membership.usage.store', \App\Http\Middleware\ThrottleCardGuessing::class, \App\Http\Middleware\EnsureUsageProvider::class]);
 
         Route::post('/contact-messages', [ContactMessageController::class, 'store'])->name('contact-messages.store');
 
