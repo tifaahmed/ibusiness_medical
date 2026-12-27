@@ -72,7 +72,8 @@ class CardLayoutController extends Controller
             $imageData = preg_replace('/^data:image\/\w+;base64,/', '', $imageData);
             $imageData = base64_decode($imageData);
 
-            $filename = 'card-'.$layout->membership_id.'-'.time().'.png';
+            // Random on purpose: the file is public and shows the holder's name.
+            $filename = 'card-'.$layout->membership_id.'-'.\Illuminate\Support\Str::random(32).'.png';
             $path = 'cards/'.$filename;
 
             Storage::disk('public')->put($path, $imageData);
