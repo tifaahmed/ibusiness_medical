@@ -58,7 +58,13 @@ class ErasedPhone extends Model
     private static function hash(?string $phone): ?string
     {
         $national = PhoneNumbers::national((string) $phone);
-        $key = (string) (config('privacy.erased_phone_key') ?: config('app.key'));
+        $key = (string) config('privacy.erased_phone_key');
+
+        if ($national !== null && $key === '') {
+            Log::error('ERASED_PHONE_KEY is not set: the one-trial-per-erased-phone rule is off until it is.');
+
+            return null;
+        }
 
         return $national === null ? null : hash_hmac('sha256', 'erased:'.$national, $key);
     }
