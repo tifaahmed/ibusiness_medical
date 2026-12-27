@@ -118,11 +118,30 @@ class ImageShrinker
         }
     }
 
+    /** A server without Imagick can still read a BMP with GD. Anything else stays as it is (null). */
+    private static function convertBmp(UploadedFile $file, string $mime): ?UploadedFile
+    {
+        if (! in_array($mime, ['image/bmp', 'image/x-bmp', 'image/x-ms-bmp'], true) || ! function_exists('imagecreatefrombmp')) {
+            return null;
+        }
+
+        $image = imagecreatefrombmp($file->getRealPath());
+
+        if ($image === false) {
+            return null;
+        }
+
+        ob_start();
+        imagewebp($image, null, 90);
+
+        return self::wrap($file, (string) ob_get_clean(), 'webp', 'image/webp');
+    }
+
     /** HEIC/AVIF/TIFF/BMP/ICO… → JPEG or WebP (first frame, turned upright). Null when the server cannot read it. */
     private static function convert(UploadedFile $file, string $mime): ?UploadedFile
     {
         if (! class_exists(\Imagick::class)) {
-            return null;
+            return self::convertBmp($file, $mime);
         }
 
         $toJpeg = in_array($mime, self::PHOTO_TYPES, true);

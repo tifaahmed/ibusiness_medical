@@ -176,7 +176,7 @@ class QuickAddMemberTest extends TestCase
     public function test_prices_per_kind_and_the_kind_decides_the_plans(): void
     {
         $this->assertSame(['year', 'half', 'month'], array_column(MembershipPlan::plans('individual'), 'key'));
-        $this->assertSame(['year', 'month'], array_column(MembershipPlan::plans('company'), 'key'));
+        $this->assertSame(['month'], array_column(MembershipPlan::plans('company'), 'key'));
         SiteSettings::put(MembershipPlan::COMPANY_MONTH_PRICE, '50');
         SiteSettings::put(MembershipPlan::INDIVIDUAL_MONTH_PRICE, '100');
         $this->assertSame(50.0, MembershipPlan::find('month', 'company')['price']);

@@ -579,7 +579,8 @@ class TrialCardTest extends TestCase
 
     public function test_a_trial_member_adds_relatives_who_try_with_the_card_until_the_same_date(): void
     {
-        [, $card] = $this->trialCard();
+        [$user, $card] = $this->trialCard();
+        $user->forceFill(['gender' => 'male'])->save();
 
         $this->addRelative()->assertCreated();
 
@@ -598,7 +599,8 @@ class TrialCardTest extends TestCase
 
     private function paidCard(): Membership
     {
-        [, $membership] = $this->trialCard();
+        [$user, $membership] = $this->trialCard();
+        $user->forceFill(['gender' => 'male'])->save();
         $membership->forceFill(['plan' => Membership::PLAN_FULL, 'expiration_date' => now()->addYear()])->save();
 
         return $membership;

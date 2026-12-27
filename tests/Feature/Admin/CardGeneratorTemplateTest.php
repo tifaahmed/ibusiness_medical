@@ -67,7 +67,7 @@ class CardGeneratorTemplateTest extends TestCase
                 // The renderer needs the artwork and the field boxes.
                 ->where('templates.with_partner.card_empty_url', '/images/cards/deilar-card-blank.png')
                 ->has('templates.with_partner.layout.partner_logo')
-                ->where('templates.no_partner.hidden_fields', ['partner_logo'])
+                ->where('templates.no_partner.hidden_fields', ['partner_logo', 'full_name', 'expiry_date'])
                 ->where('initial.policy', '7446'));
     }
 

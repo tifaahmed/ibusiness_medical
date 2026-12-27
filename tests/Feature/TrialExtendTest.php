@@ -30,7 +30,8 @@ class TrialExtendTest extends TestCase
 
     public function test_a_week_from_the_end_date_of_an_expired_trial_reopens_it(): void
     {
-        $oldEnd = now()->subDays(10)->startOfDay();
+        // Ended less than a week ago, so one more week from that date is still ahead.
+        $oldEnd = now()->subDays(3)->startOfDay();
         $m = $this->trialCard($oldEnd->toDateString(), $oldEnd->toDateString(), Membership::PLAN_TRIAL, false);
 
         $updated = app(ExtendTrialCard::class)->handle($m, 7, ExtendTrialCard::FROM_EXPIRY);

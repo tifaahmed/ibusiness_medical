@@ -34,7 +34,7 @@ class CardSheetEditorTest extends TestCase
         $by = $this->admin(['view membership card patches', 'create membership card patches']);
         $card = $this->batch($by);
 
-        $this->assertSame(['h_lines' => [], 'v_lines' => [], 'pin_dx' => 0.0, 'top_reserve' => 1.5, 'side_margin' => 0.25, 'pin_y' => 0.4, 'guides' => true, 'cards' => []], CardPrint::sheet());
+        $this->assertSame(['h_lines' => [], 'v_lines' => [], 'pin_dx' => 0.0, 'top_reserve' => 1.5, 'side_margin' => 0.25, 'pin_y' => 0.4, 'gap_x' => 0.0, 'gap_y' => 0.0, 'line_mode' => 'both', 'line_mm' => 0.12, 'line_dark' => 22.0, 'guides' => true, 'per_page' => 10, 'cards' => []], CardPrint::sheet());
 
         $props = $this->actingAs($by)->get(route('admin.membership-card-patches.sheet', $card->id))->assertOk()->viewData('page')['props'];
         $this->assertSame('Admin/MembershipCard/SheetEditor', $this->actingAs($by)->get(route('admin.membership-card-patches.sheet', $card->id))->viewData('page')['component']);
@@ -103,7 +103,8 @@ class CardSheetEditorTest extends TestCase
             ])->assertSessionHasNoErrors();
 
         $p = CardPrint::toArray();
-        $this->assertSame([8.6, 5.4, 6.0, 3.8], [$p['width'], $p['height'], $p['back_width'], $p['back_height']]);
+        // The back is always the size of the front (owner rule 2026-12-09): a typed back size is not used.
+        $this->assertSame([8.6, 5.4, 8.6, 5.4], [$p['width'], $p['height'], $p['back_width'], $p['back_height']]);
         $this->assertSame([0.2, 0.0, -0.1], $p['sheet']['h_lines']);
         $this->assertSame([0.3], $p['sheet']['v_lines']);
         $this->assertSame(0.5, $p['sheet']['pin_dx']);

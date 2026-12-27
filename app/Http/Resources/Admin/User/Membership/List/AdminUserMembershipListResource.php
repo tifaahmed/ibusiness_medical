@@ -9,23 +9,27 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class AdminUserMembershipListResource extends JsonResource
 {
-    private static ?array $cardPatchBatchMap = null;
-
-    /** membership id => true, for the cards that no longer follow their design. */
-    private static ?array $customCardIds = null;
-
+    /** membership id => true, for the cards that no longer follow their design. Read once per request, never kept longer. */
     private static function customCardIds(): array
     {
-        if (self::$customCardIds === null) {
-            self::$customCardIds = array_fill_keys(CardLayout::customisedMembershipIds(), true);
+        return self::perRequest('admin.customCardIds', fn () => array_fill_keys(CardLayout::customisedMembershipIds(), true));
+    }
+
+    /** Cached on the request: a static would outlive it in any long-running process and answer with old rows. */
+    private static function perRequest(string $key, \Closure $read): array
+    {
+        $attributes = request()->attributes;
+
+        if (! $attributes->has($key)) {
+            $attributes->set($key, $read());
         }
 
-        return self::$customCardIds;
+        return $attributes->get($key);
     }
 
     private static function getCardPatchBatchMap(): array
     {
-        if (self::$cardPatchBatchMap === null) {
+        return self::perRequest('admin.cardPatchBatchMap', function () {
             $map = [];
             MembershipCard::query()
                 ->select('batch_name', 'membership_ids')
@@ -37,9 +41,9 @@ class AdminUserMembershipListResource extends JsonResource
                         $map[(int) $mId][] = $name;
                     }
                 });
-            self::$cardPatchBatchMap = $map;
-        }
-        return self::$cardPatchBatchMap;
+
+            return $map;
+        });
     }
 
     /**

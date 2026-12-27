@@ -60,7 +60,8 @@ class LoyaltyExpiryTest extends TestCase
         \App\Support\SiteSettings::put(LoyaltyExpiry::ENABLED, 1, \App\Models\Setting::TYPE_BOOLEAN);
         \App\Support\SiteSettings::forget();
         $u = User::factory()->create();
-        $this->row($u, 'soon', 40, now()->subMonths(6)->addDays(10)->toDateTimeString());
+        // Counted back from the expiry day, the way the code counts forward: month lengths differ.
+        $this->row($u, 'soon', 40, now()->addDays(10)->subMonthsNoOverflow(6)->toDateTimeString());
         $this->row($u, 'later', 60, now()->subMonths(2)->toDateTimeString());
 
         $e = LoyaltyExpiry::expiringSoon($u->id);

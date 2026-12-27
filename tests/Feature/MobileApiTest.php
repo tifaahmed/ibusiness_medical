@@ -188,17 +188,15 @@ class MobileApiTest extends TestCase
     }
 
     /** @test */
-    public function an_unchanged_response_is_answered_with_an_empty_304(): void
+    public function a_repeat_request_always_gets_the_full_body(): void
     {
         $this->branch($this->facility('Care Lab'), 30.0, 31.0);
 
         $first = $this->getJson('/api/v1/mobile/facilities')->assertOk();
-        $etag = $first->headers->get('ETag');
-        $this->assertNotEmpty($etag);
 
-        $this->getJson('/api/v1/mobile/facilities', ['If-None-Match' => $etag])
-            ->assertStatus(304)
-            ->assertNoContent(304);
+        // No ETag on purpose (`RespondsCompactly`): the host's CDN answered repeats with an empty 304.
+        $this->assertNull($first->headers->get('ETag'));
+        $this->getJson('/api/v1/mobile/facilities', ['If-None-Match' => '"anything"'])->assertOk()->assertJsonStructure(['data']);
     }
 
     /** @test */
@@ -211,7 +209,7 @@ class MobileApiTest extends TestCase
 
         $response->assertJsonStructure(['data' => [['id', 'lat', 'lng', 'name']], 'has_more']);
         $response->assertJsonPath('data.0.name', 'Near Clinic');
-        $this->assertSame(['id', 'lat', 'lng', 'name'], array_keys($response->json('data.0')));
+        $this->assertSame(['id', 'lat', 'lng', 'distance_km', 'governorate', 'city', 'name', 'logo', 'type_name', 'discount'], array_keys($response->json('data.0')));
     }
 
     /** @test */
