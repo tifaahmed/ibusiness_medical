@@ -37,7 +37,7 @@ Schedule::command('push:send-scheduled')
     ->everyMinute()
     ->withoutOverlapping(30);
 
-// Log retention (30 days of crash reports, old phones masked). Off unless PRIVACY_PRUNE_LOGS=true.
+// Log retention (90 days of visits, 30 days of crash reports, old phones masked). Off unless PRIVACY_PRUNE_LOGS=true.
 if (config('privacy.prune_logs')) {
     Schedule::command('privacy:prune-logs --apply')->dailyAt('02:30')->timezone(config('app.timezone'))->withoutOverlapping();
 }
