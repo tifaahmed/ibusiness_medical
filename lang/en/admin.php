@@ -2215,6 +2215,12 @@ return [
         'col_replied_at' => 'Replied At',
     ],
     'order' => [
+        'coupon' => 'Coupon',
+        'coupon_owner' => 'Coupon owner',
+        'coupon_discount' => 'Coupon discount',
+        'coupon_none' => 'No coupon',
+        'coupon_store' => 'Store coupon',
+        'coupon_platform' => 'Administration code',
         'management' => 'Orders Management',
         'created_from_label' => 'Created from',
         'created_to_label' => 'Created to',

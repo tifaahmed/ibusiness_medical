@@ -28,6 +28,7 @@ final class MerchantPermissions
         'products.manage' => ['إضافة وتعديل وحذف المنتجات', 'Create, edit and delete products'],
         'orders.view' => ['عرض الطلبات', 'View orders'],
         'orders.manage' => ['قبول ورفض وتجهيز وشحن الطلبات', 'Accept, reject, prepare and ship orders'],
+        'coupons.manage' => ['إدارة كوبونات المتجر', 'Manage store coupons'],
         'store.settings' => ['إعدادات المتجر', 'Store settings'],
         'staff.manage' => ['إدارة فريق المتجر', 'Manage the store team'],
     ];

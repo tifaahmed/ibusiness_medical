@@ -6,6 +6,8 @@ const english = {
   search: 'Code, title or batch', filter: 'Filter', reset: 'Reset', empty: 'No promo codes yet.', all_states: 'All states', all_contexts: 'Everywhere',
   t_codes: 'Codes', t_completed: 'Paid and delivered', t_undelivered: 'Paid, not delivered yet', t_held: 'Waiting for payment', t_given: 'Discount given (EGP)', t_shipping_given: 'Of it, off delivery (EGP)', t_shipping: 'Delivery charges (EGP)', t_collected: 'Money collected (EGP)', t_released: 'Given back', t_refused: 'Refused tries', t_sales: 'Value bought with it (EGP)',
   money_note: 'Money figures count only what was paid AND delivered. Money collected leaves out loyalty points and wallet money.',
+  owner: 'Coupon owner', owner_platform: 'The administration', owner_platform_only: 'Administration codes only', all_owners: 'All owners', store_coupon: 'Store coupon', open_store: 'Open store', locked: 'Stopped by the administration',
+  owner_hint: "A store's coupon works on that store's shop products only, never on delivery. Switching it off here stops the store from switching it back on.",
   sales_rep: 'Sales rep', no_sales: 'No sales rep', all_sales: 'All sales reps', uses_count: 'Uses', delivered: 'Delivered', not_delivered: 'Not delivered yet', shipping: 'Delivery', collected: 'Collected',
   state_running: 'Running', state_off: 'Off', state_scheduled: 'Not started', state_expired: 'Ended',
   type_percent: 'Percent off', type_fixed: 'Fixed sum off (EGP)', type_free_shipping: 'Free delivery',

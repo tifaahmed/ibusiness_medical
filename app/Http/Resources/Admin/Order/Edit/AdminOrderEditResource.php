@@ -39,6 +39,8 @@ class AdminOrderEditResource extends JsonResource
                sold at (points / pounds), not today's setting, which the admin may have changed since. */
             'promo_code' => $this->promo_code,
             'promo_discount' => (float) $this->promo_discount,
+            /* {id, name} when the code is a store's own coupon; null = the administration's code (or no code). */
+            'promo_store' => \App\Support\PromoCodes::storeOf($this->promo),
             'wallet_amount' => (float) $this->wallet_amount,
             'points_used' => (int) $this->points_used,
             'points_amount' => (float) $this->points_amount,

@@ -8,6 +8,7 @@ use App\Enums\Order\PaymentStatusEnum;
 use App\Enums\Order\PaymentTypeEnum;
 use App\Http\Controllers\Controller as BaseController;
 use App\Models\Order;
+use App\Support\PromoCodes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
@@ -100,7 +101,7 @@ class AdminOrderExportController extends BaseController
             ->when(! empty($filters['payment_type']), fn ($q) => $q->where('payment_type', $filters['payment_type']))
             ->when(! empty($filters['created_from']), fn ($q) => $q->whereDate('created_at', '>=', $filters['created_from']))
             ->when(! empty($filters['created_to']), fn ($q) => $q->whereDate('created_at', '<=', $filters['created_to']))
-            ->with('products')
+            ->with('products', 'promo.ownerStore')
             ->latest()
             ->get();
 
@@ -237,6 +238,9 @@ class AdminOrderExportController extends BaseController
             'total_amount_before_discount' => ['label' => __('admin.order_export.col_total_before_discount'), 'width' => 20, 'money' => true],
             'discount' => ['label' => __('admin.order_export.col_discount'), 'width' => 16, 'money' => true],
             'outstanding' => ['label' => __('admin.order_export.col_outstanding'), 'width' => 16, 'money' => true],
+            'coupon_code' => ['label' => __('admin.order.coupon'), 'width' => 18],
+            'coupon_owner' => ['label' => __('admin.order.coupon_owner'), 'width' => 30],
+            'coupon_discount' => ['label' => __('admin.order.coupon_discount'), 'width' => 16, 'money' => true],
             'delivery_cost' => ['label' => __('admin.order_export.col_delivery_cost'), 'width' => 16, 'money' => true],
             'delivery_price' => ['label' => __('admin.order_export.col_delivery_price'), 'width' => 16, 'money' => true],
             'delivery_profit' => ['label' => __('admin.order_export.col_delivery_profit'), 'width' => 16, 'money' => true],
@@ -282,6 +286,9 @@ class AdminOrderExportController extends BaseController
             'total_amount_before_discount' => (float) ($order->total_amount_before_discount ?? $order->total_amount),
             'discount' => round(((float) ($order->total_amount_before_discount ?? $order->total_amount)) - (float) $order->total_amount, 2),
             'outstanding' => round((float) $order->total_amount - (float) $order->total_paid, 2),
+            'coupon_code' => (string) ($order->promo_code ?? __('admin.order.coupon_none')),
+            'coupon_owner' => $order->promo_code === null ? $none : (PromoCodes::storeOf($order->promo)['name'] ?? __('admin.order.coupon_platform')),
+            'coupon_discount' => (float) $order->promo_discount,
             'delivery_cost' => (float) $order->delivery_cost,
             'delivery_price' => (float) $order->delivery_price,
             'delivery_profit' => (float) $order->delivery_profit,

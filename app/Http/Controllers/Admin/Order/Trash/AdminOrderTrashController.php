@@ -36,7 +36,7 @@ class AdminOrderTrashController extends AdminOrderListController
     {
         $filters = $this->getFilters($request);
 
-        $orders = Order::onlyTrashed()
+        $orders = Order::onlyTrashed()->with('promo.ownerStore')
             ->when(! empty($filters['search']), function ($q) use ($filters) {
                 $term = '%'.$filters['search'].'%';
                 $q->where(function ($query) use ($term) {

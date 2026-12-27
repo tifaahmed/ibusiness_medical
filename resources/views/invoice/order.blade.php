@@ -47,11 +47,15 @@
         <thead><tr><th>{{ $t('المنتج', 'Product') }}</th><th class="num">{{ $t('السعر', 'Price') }}</th><th class="num">{{ $t('الكمية', 'Qty') }}</th><th class="num">{{ $t('الإجمالي', 'Total') }}</th></tr></thead>
         <tbody>
         @foreach ($block['lines'] as $line)
-            <tr><td>{{ $name($line) }}</td><td class="num">{{ $money($line->new_price) }}</td><td class="num">{{ $line->quantity }}</td><td class="num">{{ $money($line->line_total) }}</td></tr>
+            <tr><td>{{ $name($line) }}@if(! empty($storeNames[$line->store_id]))<br><small style="color:#666">{{ $t('متجر', 'Store') }}: {{ $storeNames[$line->store_id] }}</small>@endif</td><td class="num">{{ $money($line->new_price) }}</td><td class="num">{{ $line->quantity }}</td><td class="num">{{ $money($line->line_total) }}</td></tr>
         @endforeach
         <tr><td colspan="3">{{ $t('الشحن', 'Shipping') }}@if($block['free']) ({{ $t('مجاني — تخطّى الحد', 'free — threshold reached') }})@endif</td><td class="num">{{ $money($block['delivery']) }}</td></tr>
+        @php $off = $couponStore && in_array($couponStore['id'], $block['storeIds'], true) ? (float) $order->promo_discount : 0; @endphp
+        @if ($off > 0)
+            <tr><td colspan="3">{{ $t('كوبون المتجر', 'Store coupon') }}: {{ $couponStore['name'] }} (<span dir="ltr">{{ $order->promo_code }}</span>)</td><td class="num">−{{ $money($off) }}</td></tr>
+        @endif
         @if (count($blocks) > 1 || ! $whole)
-            <tr class="total"><td colspan="3">{{ $t('إجمالي الشحنة', 'Parcel total') }}</td><td class="num">{{ $money($sub + $block['delivery']) }}</td></tr>
+            <tr class="total"><td colspan="3">{{ $t('إجمالي الشحنة', 'Parcel total') }}</td><td class="num">{{ $money($sub + $block['delivery'] - $off) }}</td></tr>
         @endif
         </tbody>
     </table>
@@ -63,6 +67,7 @@
         <tr><td>{{ $t('المنتجات', 'Goods') }}</td><td class="num">{{ $money($goods) }}</td></tr>
         <tr><td>{{ $t('الشحن', 'Shipping') }}</td><td class="num">{{ $money($delivery) }}</td></tr>
         @if ((float) $order->cod_fee > 0)<tr><td>{{ $t('رسوم الدفع عند الاستلام', 'Cash on delivery fee') }}</td><td class="num">{{ $money($order->cod_fee) }}</td></tr>@endif
+        @if ((float) $order->promo_discount > 0)<tr><td>@if ($couponStore){{ $t('كوبون المتجر', 'Store coupon') }}: {{ $couponStore['name'] }}@else{{ $t('كود الخصم', 'Promo code') }}@endif (<span dir="ltr">{{ $order->promo_code }}</span>)</td><td class="num">−{{ $money($order->promo_discount) }}</td></tr>@endif
         <tr class="total"><td>{{ $t('الإجمالي', 'Total') }}</td><td class="num">{{ $money($order->total_amount) }}</td></tr>
         @if ((float) $order->wallet_amount > 0)<tr><td>{{ $t('مدفوع من المحفظة', 'Paid from wallet') }}</td><td class="num">{{ $money($order->wallet_amount) }}</td></tr>@endif
         @if ((float) $order->points_amount > 0)<tr><td>{{ $t('خصم النقاط', 'Points discount') }}</td><td class="num">{{ $money($order->points_amount) }}</td></tr>@endif

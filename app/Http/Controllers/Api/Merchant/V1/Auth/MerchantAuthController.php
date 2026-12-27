@@ -19,10 +19,7 @@ class MerchantAuthController extends Controller
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $user = User::query()
-            ->where('email', $data['login'])
-            ->orWhere('phone', $data['login'])
-            ->first();
+        $user = \App\Support\MerchantLogin::find($data['login']);
 
         if (! $user || ! Hash::check($data['password'], (string) $user->password)) {
             throw ValidationException::withMessages([
@@ -71,6 +68,7 @@ class MerchantAuthController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
+            'username' => \App\Support\MerchantLogin::hasUsernames() ? $user->username : null,
         ];
     }
 

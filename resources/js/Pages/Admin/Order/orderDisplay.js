@@ -157,12 +157,12 @@ export const translatedName = (name, locale = 'ar') => {
     return '';
 };
 
-/** What the membership saved the customer: before-discount minus payable. */
+/** What the membership saved the customer: before-discount minus payable, the coupon shown on its own line. */
 export const savedAmount = (order) => {
     const before = Number(order?.total_amount_before_discount);
     const after = Number(order?.total_amount);
     if (!Number.isFinite(before) || !Number.isFinite(after)) return null;
-    const diff = Math.round((before - after) * 100) / 100;
+    const diff = Math.round((before - after - (Number(order?.promo_discount) || 0)) * 100) / 100;
     return diff > 0 ? diff : null;
 };
 

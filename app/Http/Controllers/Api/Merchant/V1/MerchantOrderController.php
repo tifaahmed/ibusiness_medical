@@ -11,6 +11,7 @@ use App\Models\OrderLog;
 use App\Models\OrderPart;
 use App\Models\Store;
 use App\Support\OrderParts;
+use App\Support\PromoCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -77,6 +78,9 @@ class MerchantOrderController extends Controller
             'storeName' => $part->storeLabel(),
             'items' => collect($d['items'])->map(fn ($i) => ['name' => $i['name'], 'quantity' => $i['quantity'], 'price' => $i['price'], 'total' => $i['total']])->values(),
             'total' => $d['total'],
+            'couponCode' => $d['couponCode'],
+            'couponDiscount' => $d['couponDiscount'],
+            'netTotal' => $d['netTotal'],
             'paymentType' => $d['paymentType'],
             'paymentStatus' => $d['paymentStatus'],
             'currency' => 'EGP',
@@ -267,6 +271,7 @@ class MerchantOrderController extends Controller
     private function summary(OrderPart $p): array
     {
         $o = $p->order;
+        $discount = min((float) $p->subtotal, PromoCodes::storeDiscount($o, (int) $p->store_id));
 
         return [
             'id' => $o->id,
@@ -275,6 +280,10 @@ class MerchantOrderController extends Controller
             'customerPhone' => $o->customer_phone,
             // This store's part only — never the order's grand total, which includes other stores.
             'total' => (float) $p->subtotal,
+            // What the store's own coupon took off this part, and what is left of its goods.
+            'couponCode' => $discount > 0 ? $o->promo_code : null,
+            'couponDiscount' => $discount,
+            'netTotal' => round((float) $p->subtotal - $discount, 2),
             'itemsCount' => (int) $p->items_count,
             'paymentStatus' => $p->payment_status,
             'deliveryStatus' => $p->delivery_status,

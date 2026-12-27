@@ -170,6 +170,12 @@ class Order extends Model implements HasMedia
      * follows the member to another device. See
      * `Api\V1\Partner\OrderController::claim()`.
      */
+    /** The code used on this order, kept readable after it is deleted: whose coupon it was does not change. */
+    public function promo(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class, 'promo_code_id')->withTrashed();
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

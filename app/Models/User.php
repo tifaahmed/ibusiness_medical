@@ -118,6 +118,7 @@ class User extends Authenticatable implements HasMedia
         'name',
         'email',
         'phone',
+        'username',
         /* Asked for on the storefront's registration form, always optional. */
         'gender',
         'date_of_birth',

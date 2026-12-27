@@ -5,6 +5,8 @@
     <div class="mt-1 max-h-44 overflow-y-auto rounded-md border border-border divide-y divide-border">
       <label v-for="item in shown" :key="item.id" class="flex items-center gap-2 px-2 py-1 text-sm cursor-pointer">
         <input type="checkbox" :value="item.id" :checked="modelValue.includes(item.id)" @change="toggle(item.id)" />
+        <img v-if="item.image" :src="item.image" alt="" class="size-7 shrink-0 rounded object-cover" loading="lazy" />
+        <span v-else class="size-7 shrink-0 rounded border border-dashed border-border" />
         <span class="min-w-0 truncate">{{ item.name }}</span>
         <span v-if="item.hint" class="ms-auto text-xs text-muted-foreground truncate">{{ item.hint }}</span>
       </label>

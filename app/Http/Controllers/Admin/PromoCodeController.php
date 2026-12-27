@@ -44,9 +44,13 @@ class PromoCodeController extends Controller
             'state' => in_array($request->input('state'), ['running', 'off', 'scheduled', 'expired'], true) ? $request->input('state') : '',
             'context' => in_array($request->input('context'), PromoCodes::CONTEXTS, true) ? $request->input('context') : '',
             'sales_id' => $request->integer('sales_id') ?: '',
+            // Whose codes: '' = all, 'platform' = the administration's, a number = that store's.
+            'owner' => $request->input('owner') === 'platform' ? 'platform' : ($request->integer('owner') ?: ''),
         ];
 
-        $page = PromoCode::query()->with('sales')
+        $page = PromoCode::query()->with(['sales', 'ownerStore'])
+            ->when($f['owner'] === 'platform', fn ($q) => $q->whereNull('owner_store_id'))
+            ->when(is_int($f['owner']), fn ($q) => $q->where('owner_store_id', $f['owner']))
             ->withCount(['redemptions as used_count' => fn ($q) => $q->where('status', PromoRedemption::USED), 'redemptions as held_count' => fn ($q) => $q->where('status', PromoRedemption::RESERVED)])
             ->when($f['sales_id'] !== '', fn ($q) => $q->where('sales_id', $f['sales_id']))
             ->when($f['search'] !== '', fn ($q) => $q->where(fn ($w) => $w->where('code', 'like', "%{$f['search']}%")->orWhere('title', 'like', "%{$f['search']}%")->orWhere('batch', $f['search'])))
@@ -77,6 +81,7 @@ class PromoCodeController extends Controller
             ] + $money,
             'filters' => $f,
             'sales' => Sales::pickerOptions(),
+            'owners' => $this->storeOptions(PromoCode::query()->whereNotNull('owner_store_id')->distinct()->pluck('owner_store_id')->all()),
         ]);
     }
 
@@ -147,7 +152,14 @@ class PromoCodeController extends Controller
     {
         $data = $this->validated($request, $promoCode, false);
         $before = $promoCode->only(array_keys($data));
-        $promoCode->update($data);
+        $promoCode->fill($data);
+        // A store's code the administration switches off stays off until the administration switches it on.
+        if ($promoCode->owner_store_id !== null && $promoCode->isDirty('is_active')) {
+            $promoCode->locked_by_admin = ! $promoCode->is_active;
+        } elseif ($promoCode->owner_store_id === null) {
+            $promoCode->locked_by_admin = false;
+        }
+        $promoCode->save();
 
         if ($promoCode->wasChanged()) {
             $changed = array_keys($promoCode->getChanges());
@@ -159,7 +171,8 @@ class PromoCodeController extends Controller
 
     public function toggle(Request $request, PromoCode $promoCode): RedirectResponse
     {
-        $promoCode->update(['is_active' => ! $promoCode->is_active]);
+        $on = ! $promoCode->is_active;
+        $promoCode->update(['is_active' => $on, 'locked_by_admin' => ! $on && $promoCode->owner_store_id !== null]);
         $this->logAdmin('toggled', $promoCode, $request, ['is_active' => $promoCode->is_active]);
 
         return back()->with('success', $promoCode->is_active ? 'The code is on.' : 'The code is off.');
@@ -168,6 +181,10 @@ class PromoCodeController extends Controller
     /** Soft delete: the code stops working; its usage and logs stay. */
     public function destroy(Request $request, PromoCode $promoCode): RedirectResponse
     {
+        // Deleted by the administration: the owning store cannot restore it.
+        if ($promoCode->owner_store_id !== null) {
+            $promoCode->update(['locked_by_admin' => true]);
+        }
         $promoCode->delete();
         $this->logAdmin('deleted', $promoCode, $request);
 
@@ -258,6 +275,8 @@ class PromoCodeController extends Controller
         $data = [
             'id' => $p->id, 'state' => $state, 'batch' => $p->batch,
             'sales_id' => $p->sales_id, 'sales_name' => $p->sales?->displayName(),
+            'owner_store_id' => $p->owner_store_id, 'locked' => $p->locked_by_admin,
+            'owner' => $p->ownerStore ? ['id' => $p->ownerStore->id, 'name' => (string) $p->ownerStore->title, 'image' => $p->ownerStore->logo ?: null] : null,
             'value' => (float) $p->value,
             'max_discount' => $p->max_discount === null ? null : (float) $p->max_discount,
             'min_amount' => $p->min_amount === null ? null : (float) $p->min_amount,
@@ -278,11 +297,19 @@ class PromoCodeController extends Controller
     {
         return [
             'sales' => Sales::pickerOptions(),
-            'products' => Product::query()->with('store')->orderBy('id')->get(['id', 'name', 'store_id'])
-                ->map(fn (Product $p) => ['id' => $p->id, 'name' => (string) $p->name, 'hint' => (string) $p->store?->title])->all(),
-            'stores' => Store::query()->orderBy('id')->get(['id', 'title'])->map(fn (Store $s) => ['id' => $s->id, 'name' => (string) $s->title])->all(),
+            'products' => Product::query()->with(['store', 'media'])->orderBy('id')->get()
+                ->map(fn (Product $p) => ['id' => $p->id, 'name' => (string) $p->name, 'hint' => (string) $p->store?->title, 'store_id' => $p->store_id,
+                    'image' => $p->getFirstMediaUrl('small_image') ?: ($p->getFirstMediaUrl('large_image') ?: null)])->all(),
+            'stores' => $this->storeOptions(),
             'productTypes' => ProductType::query()->orderBy('id')->get()->map(fn (ProductType $t) => ['id' => $t->id, 'name' => (string) ($t->name ?? $t->title)])->all(),
         ];
+    }
+
+    /** @return list<array{id: int, name: string, image: ?string}> */
+    private function storeOptions(?array $ids = null): array
+    {
+        return Store::query()->with('media')->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))->orderBy('id')->get()
+            ->map(fn (Store $s) => ['id' => $s->id, 'name' => (string) $s->title, 'image' => $s->logo ?: null])->all();
     }
 
     private function namesFor(PromoCode $p): array
@@ -310,6 +337,7 @@ class PromoCodeController extends Controller
             'code' => ['required', 'string', 'min:2', $batch ? 'max:30' : 'max:40', 'regex:/^[\p{L}\p{N}_\-]+$/u',
                 ...($batch ? [] : [Rule::unique('promo_codes', 'code')->ignore($existing?->id)])],
             'title' => ['nullable', 'string', 'max:190'],
+            'owner_store_id' => ['sometimes', 'nullable', 'integer', 'exists:stores,id'],
             'sales_id' => ['nullable', 'integer', 'exists:sales,id'],
             'note' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['required', 'boolean'],
@@ -346,6 +374,20 @@ class PromoCodeController extends Controller
             'allow_with_referral' => ['required', 'boolean'],
         ]);
         unset($data['count']);
+
+        // A store's coupon (kept when the form did not send the owner): shop products of that store only, no delivery.
+        $owner = array_key_exists('owner_store_id', $data) ? $data['owner_store_id'] : $existing?->owner_store_id;
+        if ($owner !== null) {
+            if ($data['discount_type'] === PromoCode::TYPE_FREE_SHIPPING) {
+                throw ValidationException::withMessages(['discount_type' => ["A store's coupon cannot remove delivery."]]);
+            }
+            $foreign = Product::query()->whereIn('id', $data['product_ids'] ?? [])->where(fn ($q) => $q->whereNull('store_id')->orWhere('store_id', '!=', $owner))->exists();
+            if ($foreign) {
+                throw ValidationException::withMessages(['product_ids' => ["Only the owning store's products can be chosen."]]);
+            }
+            $data['contexts'] = [PromoCodes::CONTEXT_PRODUCTS];
+            $data['store_ids'] = $data['product_type_ids'] = $data['membership_plans'] = $data['relative_plans'] = [];
+        }
 
         // A code that was already used keeps its text: the orders and receipts name it.
         if ($existing && $data['code'] !== $existing->code && $existing->redemptions()->exists()) {

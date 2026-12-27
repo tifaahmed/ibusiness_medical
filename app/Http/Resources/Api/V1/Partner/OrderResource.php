@@ -30,6 +30,13 @@ class OrderResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        /* A store's own coupon: whose it is, shown on the order, on that store's part and on its parcel. */
+        $couponStore = (float) $this->promo_discount > 0 ? \App\Support\PromoCodes::storeOf($this->promo) : null;
+        $partNames = $this->parts->mapWithKeys(fn (\App\Models\OrderPart $p) => [$p->store_id => $p->storeLabel()]);
+        $couponOn = fn (array $storeIds) => $couponStore !== null && in_array($couponStore['id'], array_map('intval', $storeIds), true)
+            ? ['promo_code' => $this->promo_code, 'promo_discount' => (float) $this->promo_discount, 'promo_store' => $couponStore]
+            : ['promo_code' => null, 'promo_discount' => 0.0, 'promo_store' => null];
+
         return [
             'order_code' => $this->order_code,
             /* Where the order came from (storefront, mobile_app, physical_card, relative_fee…): clients keep each kind in its own list. */
@@ -66,6 +73,8 @@ class OrderResource extends JsonResource
             /* The discount code used and what it took off (already out of `total_amount`); 0 = none. */
             'promo_code' => $this->promo_code,
             'promo_discount' => (float) $this->promo_discount,
+            /* {id, name} when the code is one store's own; null for the administration's codes. */
+            'promo_store' => $couponStore,
             'wallet_refunded' => $this->wallet_refunded_at !== null,
             /* The cash-on-delivery fee already included in `total_amount`; 0 means none, and clients hide it. */
             'cod_fee' => (float) $this->cod_fee,
@@ -166,12 +175,13 @@ class OrderResource extends JsonResource
                 'free_delivery_threshold' => $s->free_delivery_threshold === null ? null : (float) $s->free_delivery_threshold,
                 'delivery_free_reason' => $s->delivery_free_reason,
                 'invoice_url' => route('invoice.show', ['orderCode' => $this->order_code, 'shipment' => $s->id]),
+                ...$couponOn((array) $s->store_ids),
             ])->values()->all() : [],
             'invoice_all_url' => route('invoice.show', ['orderCode' => $this->order_code]),
 
             /* The order split by store: each store's own part, with its own statuses and small details. `order_status` is the
                administration's approval of that part (pending → success, or failed). Empty on orders with no store lines. */
-            'parts' => $this->parts->where('items_count', '>', 0)->map(function (\App\Models\OrderPart $p) {
+            'parts' => $this->parts->where('items_count', '>', 0)->map(function (\App\Models\OrderPart $p) use ($couponOn) {
                 $state = fn (string $value, string $enum) => ['value' => $value, 'label' => $enum::tryFrom($value)?->label() ?? $value];
                 $shipment = $this->shipments->first(fn ($s) => in_array($p->store_id, (array) $s->store_ids, true));
 
@@ -179,6 +189,7 @@ class OrderResource extends JsonResource
                     'store_id' => $p->store_id,
                     'store_name' => $p->storeLabel(),
                     'items_count' => (int) $p->items_count,
+                    ...$couponOn([$p->store_id]),
                     'subtotal' => (float) $p->subtotal,
                     'delivery_price' => $shipment ? (float) $shipment->delivery_price : null,
                     'order_status' => $state($p->order_status, \App\Enums\Order\OrderStatusEnum::class),
@@ -203,6 +214,7 @@ class OrderResource extends JsonResource
                 'id' => $line->id,
                 'slug' => $line->slug,
                 'store_id' => $line->store_id,
+                'store_name' => $partNames[$line->store_id] ?? null,
                 'name' => $line->name,
                 'image' => $line->image,
                 'quantity' => $line->quantity,

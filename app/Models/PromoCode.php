@@ -35,7 +35,7 @@ class PromoCode extends Model
     public const LISTS = ['product_ids', 'store_ids', 'product_type_ids', 'membership_plans', 'relative_plans', 'member_kinds', 'channels', 'allowed_phones'];
 
     protected $fillable = [
-        'sales_id',
+        'sales_id', 'owner_store_id', 'locked_by_admin',
         'code', 'title', 'note', 'batch', 'is_active', 'discount_type', 'value', 'max_discount', 'min_amount', 'starts_at', 'ends_at',
         'usage_limit', 'per_user_limit', 'contexts', 'product_ids', 'store_ids', 'product_type_ids', 'membership_plans', 'relative_plans',
         'member_kinds', 'channels', 'allowed_phones', 'audience', 'first_purchase_only', 'allow_with_points', 'allow_with_wallet',
@@ -45,12 +45,19 @@ class PromoCode extends Model
     protected function casts(): array
     {
         return [
+            'owner_store_id' => 'integer', 'locked_by_admin' => 'boolean',
             'is_active' => 'boolean', 'value' => 'decimal:2', 'max_discount' => 'decimal:2', 'min_amount' => 'decimal:2',
             'starts_at' => 'datetime', 'ends_at' => 'datetime', 'usage_limit' => 'integer', 'per_user_limit' => 'integer',
             'contexts' => 'array', 'product_ids' => 'array', 'store_ids' => 'array', 'product_type_ids' => 'array',
             'membership_plans' => 'array', 'relative_plans' => 'array', 'member_kinds' => 'array', 'channels' => 'array', 'allowed_phones' => 'array',
             'first_purchase_only' => 'boolean', 'allow_with_points' => 'boolean', 'allow_with_wallet' => 'boolean', 'allow_with_referral' => 'boolean',
         ];
+    }
+
+    /** The store whose coupon this is (null = the administration's code). It cuts only that store's products. */
+    public function ownerStore(): BelongsTo
+    {
+        return $this->belongsTo(Store::class, 'owner_store_id');
     }
 
     public function redemptions(): HasMany

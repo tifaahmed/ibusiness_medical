@@ -129,7 +129,7 @@ const linesTable = (order, t, locale, currency, { withMargin }) => {
             : money(line.new_price, currency);
 
         return `<tr data-atom>
-          ${td(esc(name))}
+          ${td(esc(name) + (line.store_name ? `<div style="font-size:10px;color:${MUTED}">${esc(t.order?.line_store || 'Store')}: ${esc(translatedName(line.store_name, locale))}</div>` : ''))}
           ${td(String(line.quantity ?? 1), 'center')}
           ${td(unit, 'end')}
           ${td(`<strong>${money(line.line_total, currency)}</strong>`, 'end')}
@@ -152,7 +152,7 @@ const totals = (order, t, currency, { withMargin }) => {
     const before = Number(order.total_amount_before_discount);
     const after = Number(order.total_amount);
     const saved = Number.isFinite(before) && Number.isFinite(after)
-        ? Math.round((before - after) * 100) / 100
+        ? Math.round((before - after - (Number(order.promo_discount) || 0)) * 100) / 100
         : 0;
     const paid = Number(order.total_paid) || 0;
     const owed = Math.round(((Number(order.total_amount) || 0) - paid) * 100) / 100;
@@ -165,6 +165,9 @@ const totals = (order, t, currency, { withMargin }) => {
       ${Number.isFinite(before) ? row(t.order?.total_amount_before_discount || 'Before discount', `<span style="text-decoration:line-through;color:${MUTED}">${money(before, currency)}</span>`) : ''}
       ${saved > 0 ? row(t.order?.membership_discount || 'Membership discount', `<strong style="color:${ACCENT}">− ${money(saved, currency)}</strong>`) : ''}
       ${row(t.order?.delivery_price || 'Delivery price', money(order.delivery_price, currency))}
+      ${order.promo_code
+        ? row(`${order.promo_store ? `${t.order?.coupon_store || 'Store coupon'}: ${order.promo_store.name}` : (t.order?.coupon_platform || 'Administration code')} (${order.promo_code})`, `<strong style="color:${ACCENT}">− ${money(order.promo_discount, currency)}</strong>`)
+        : row(t.order?.coupon || 'Coupon', esc(t.order?.coupon_none || 'No coupon'))}
       ${withMargin ? row(t.order?.delivery_cost || 'Delivery cost', money(order.delivery_cost, currency)) : ''}
       ${withMargin ? row(t.order?.delivery_profit || 'Delivery profit', money(order.delivery_profit, currency)) : ''}
       <tr data-atom>

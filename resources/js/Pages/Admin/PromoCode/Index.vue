@@ -34,6 +34,8 @@
             <option value="">{{ l('all_sales') }}</option>
             <option v-for="s in sales" :key="s.value" :value="s.value">{{ s.label }}</option>
           </select>
+          <StorePicker v-model="owner" :items="owners" :label="l('owner')" :empty-label="l('all_owners')" :open-label="l('open_store')" :placeholder="l('search_items')" />
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="platformOnly" type="checkbox" data-testid="promo-platform-only" /> {{ l('owner_platform_only') }}</label>
           <div class="flex flex-wrap gap-2">
             <button type="submit" class="h-9 min-w-[6rem] rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{{ l('filter') }}</button>
             <button type="button" class="h-9 min-w-[6rem] rounded-md border border-border px-4 text-sm" @click="reset">{{ l('reset') }}</button>
@@ -51,6 +53,8 @@
               <span class="chip chip-accent">{{ discountText(t, r) }}</span>
               <span class="chip" :class="stateChip[r.state]">{{ l(`state_${r.state}`) }}</span>
               <span v-for="c in r.contexts" :key="c" class="chip chip-info">{{ l(`context_${c}`) }}</span>
+              <span v-if="r.owner" class="chip chip-accent inline-flex items-center gap-1" data-testid="promo-owner-chip"><img v-if="r.owner.image" :src="r.owner.image" alt="" class="size-4 rounded object-cover" />{{ l('store_coupon') }}: {{ r.owner.name }}</span>
+              <span v-if="r.locked" class="chip chip-negative">{{ l('locked') }}</span>
               <span v-if="r.sales_name" class="chip chip-neutral">{{ l('sales_rep') }}: {{ r.sales_name }}</span>
               <span class="flex-1" />
               <span class="chip chip-neutral">{{ l('open_linked') }}: {{ r.used + r.held - r.completed }}</span>
@@ -76,6 +80,7 @@
 import { computed, reactive } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { AppLayout, Breadcrumb } from '@/Pages/Admin/Layout/Layout.js';
+import StorePicker from './StorePicker.vue';
 import { contexts, discountText, stateChip, tx } from './labels.js';
 
 const props = defineProps({
@@ -85,13 +90,17 @@ const props = defineProps({
   totals: { type: Object, required: true },
   filters: { type: Object, default: () => ({}) },
   sales: { type: Array, default: () => [] },
+  owners: { type: Array, default: () => [] },
 });
 
 const page = usePage();
 const t = computed(() => page.props.translations?.admin || {});
 const l = (key) => tx(t.value, key);
-const form = reactive({ search: props.filters.search || '', state: props.filters.state || '', context: props.filters.context || '', sales_id: props.filters.sales_id || '' });
+const form = reactive({ search: props.filters.search || '', state: props.filters.state || '', context: props.filters.context || '', sales_id: props.filters.sales_id || '', owner: props.filters.owner || '' });
+// One URL parameter, two controls: a store, or «the administration's codes only».
+const owner = computed({ get: () => (typeof form.owner === 'number' ? form.owner : ''), set: (v) => { form.owner = v; } });
+const platformOnly = computed({ get: () => form.owner === 'platform', set: (v) => { form.owner = v ? 'platform' : ''; } });
 const apply = () => router.get(route('admin.promo-codes.index'), Object.fromEntries(Object.entries(form).filter(([, v]) => v)), { preserveState: true, replace: true });
-const reset = () => { Object.assign(form, { search: '', state: '', context: '', sales_id: '' }); apply(); };
+const reset = () => { Object.assign(form, { search: '', state: '', context: '', sales_id: '', owner: '' }); apply(); };
 const switchMain = () => router.post(route('admin.promo-codes.enabled'), { enabled: !props.enabled }, { preserveScroll: true });
 </script>

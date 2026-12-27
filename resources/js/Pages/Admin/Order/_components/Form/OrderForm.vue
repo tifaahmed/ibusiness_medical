@@ -348,9 +348,7 @@
           />
           <!-- Read-only: which money paid this order. Points are shown as points AND pounds,
                with the rate this order was sold at (the setting may have changed since). -->
-          <div v-if="order.promo_code" class="col-span-full">
-            <span class="chip chip-accent">{{ t.sidebar?.promo_codes || 'Promo codes' }}: <b class="font-mono" dir="ltr">{{ order.promo_code }}</b> −{{ formatPrice(order.promo_discount) }}</span>
-          </div>
+          <div class="col-span-full"><CouponMark :order="order" :money="formatPrice" /></div>
           <div v-if="order.wallet_amount > 0 || order.points_amount > 0 || order.real_paid > 0" class="col-span-full rounded-md border border-border p-3 space-y-1.5">
             <p class="text-xs font-semibold text-foreground">{{ t.order?.paid_breakdown || 'How it was paid' }}</p>
             <div class="flex flex-wrap gap-2">
@@ -618,6 +616,7 @@
 </template>
 
 <script setup>
+import CouponMark from '../CouponMark.vue';
 import { computed, ref } from "vue";
 import { usePage } from "@inertiajs/vue3";
 import { storeToRefs } from "pinia";

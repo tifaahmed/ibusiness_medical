@@ -6,6 +6,7 @@ use App\Enums\Order\PaymentTypeEnum;
 use App\Models\Order;
 use App\Models\OrderPart;
 use App\Models\OrderProduct;
+use App\Support\PromoCodes;
 
 /**
  * Builds the body ABS receives for one order.
@@ -138,7 +139,9 @@ class AbsShipmentPayload
         $weights = [];
         $parts = $order->parts()->where('items_count', '>', 0)->get();
         foreach ($parts as $p) {
-            $weights[$p->id] = (float) $p->subtotal + $this->deliveryOf($order, (int) $p->store_id);
+            // A store's own coupon comes off that store's parcel only, never off the other stores' share.
+            $weights[$p->id] = max(0.0, (float) $p->subtotal - PromoCodes::storeDiscount($order, (int) $p->store_id))
+                + $this->deliveryOf($order, (int) $p->store_id);
         }
 
         $total = array_sum($weights);

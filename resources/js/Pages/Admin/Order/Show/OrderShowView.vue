@@ -327,7 +327,7 @@
               <div>
                 <label class="text-xs font-medium text-muted-foreground">{{ t.order?.total_amount || 'Total Amount' }}</label>
                 <p class="text-lg font-semibold mt-0.5">{{ formatPrice(order.total_amount) }}</p>
-                <span v-if="order.promo_code" class="chip chip-accent mt-1" data-testid="order-promo">{{ t.sidebar?.promo_codes || 'Promo codes' }}: <b class="font-mono" dir="ltr">{{ order.promo_code }}</b> −{{ formatPrice(order.promo_discount) }}</span>
+                <div class="mt-1"><CouponMark :order="order" :money="formatPrice" /></div>
               </div>
               <div v-if="saved">
                 <label class="text-xs font-medium text-muted-foreground">{{ t.order?.membership_discount || 'Membership discount' }}</label>
@@ -531,6 +531,7 @@
             <div v-for="p in parts" :key="p.id" class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
               <div class="min-w-0">
                 <Link :href="route('admin.store.show', p.store_id)" class="font-medium hover:underline">{{ p.name || ('Store #' + p.store_id) }}</Link>
+                <span v-if="order.promo_store && order.promo_store.id === p.store_id" class="chip chip-accent" data-testid="part-promo">{{ t.order?.coupon_store || 'Store coupon' }} <b class="font-mono" dir="ltr">{{ order.promo_code }}</b> −{{ formatPrice(order.promo_discount) }}</span>
                 <div class="text-xs text-muted-foreground">{{ p.items_count }} items · {{ formatPrice(p.subtotal) }}<span v-if="p.tracking_number"> · {{ p.courier }} {{ p.tracking_number }}</span><span v-if="p.cancel_reason"> · {{ p.cancel_reason }}</span></div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -732,6 +733,7 @@
 </template>
 
 <script setup>
+import CouponMark from '../_components/CouponMark.vue';
 import { Link, router, usePage } from "@inertiajs/vue3";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import OrderLayout from "../OrderLayout.vue";

@@ -39,6 +39,7 @@ class AdminOrderListController extends BaseController
         $filters = $this->getFilters($request);
 
         $orders = Order::query()
+            ->with('promo.ownerStore')
             ->when(! empty($filters['search']), function ($q) use ($filters) {
                 $term = '%'.$filters['search'].'%';
                 $q->where(function ($query) use ($term) {

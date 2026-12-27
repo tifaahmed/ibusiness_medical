@@ -211,7 +211,7 @@
                 </td>
                 <!-- How the order was covered: points / wallet / real money (real money shows what is still due while unpaid) -->
                 <td data-slot="table-cell" class="p-2 align-middle text-center hidden md:table-cell" data-testid="order-points">
-                  <span v-if="order.promo_code" class="chip chip-accent font-mono" dir="ltr">{{ order.promo_code }} −{{ formatPrice(order.promo_discount) }}</span>
+                  <CouponMark :order="order" :money="formatPrice" />
                   <div v-if="order.points_amount > 0" class="inline-flex flex-col items-center gap-0.5">
                     <span class="text-sm font-semibold text-amber-500">{{ formatPrice(order.points_amount) }}</span>
                     <span class="text-[11px] text-muted-foreground whitespace-nowrap">{{ order.points_used }} {{ t.order?.paid_points || 'Points' }}</span>
@@ -439,6 +439,7 @@
 </template>
 
 <script setup>
+import CouponMark from '../_components/CouponMark.vue';
 import Pagination from "@/Pages/_components/Pagination.vue";
 import Select from '@/Components/ui/Select.vue';
 import PerPageSelect from '@/Components/ui/PerPageSelect.vue';
@@ -566,7 +567,7 @@ const savedAmount = (order) => {
   const before = Number(order.total_amount_before_discount);
   const after = Number(order.total_amount);
   if (!Number.isFinite(before) || !Number.isFinite(after)) return null;
-  const diff = Math.round((before - after) * 100) / 100;
+  const diff = Math.round((before - after - (Number(order.promo_discount) || 0)) * 100) / 100;
   return diff > 0 ? diff : null;
 };
 

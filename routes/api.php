@@ -71,46 +71,22 @@ Route::post('/contact-messages', [ContactMessageController::class, 'store'])
 // Same data as the Inertia guest pages, returned as JSON.
 
 // Merchant dashboard API (separate merchant portal; same backend, store-scoped).
+// Every module lives in its own file under routes/merchant_v1/, so a change to one never touches another.
 Route::prefix('merchant/v1')
     ->middleware([\App\Http\Middleware\SetApiLocale::class])
     ->name('api.merchant.v1.')
     ->group(function () {
-        Route::post('/auth/login', [\App\Http\Controllers\Api\Merchant\V1\Auth\MerchantAuthController::class, 'login'])
-            ->middleware('throttle:10,1,api.merchant.auth.login')
-            ->name('auth.login');
+        require base_path('routes/merchant_v1/auth.php');
 
         Route::middleware(['auth:sanctum', 'throttle:120,1,api.merchant'])->group(function () {
-            Route::get('/auth/me', [\App\Http\Controllers\Api\Merchant\V1\Auth\MerchantAuthController::class, 'me'])->name('auth.me');
-            Route::post('/auth/logout', [\App\Http\Controllers\Api\Merchant\V1\Auth\MerchantAuthController::class, 'logout'])->name('auth.logout');
-            Route::get('/stores', [\App\Http\Controllers\Api\Merchant\V1\MerchantStoreController::class, 'index'])->name('stores.index');
+            require base_path('routes/merchant_v1/stores.php');
 
             Route::prefix('stores/{store}')
                 ->middleware(\App\Http\Middleware\EnsureMerchantStoreAccess::class)
                 ->group(function () {
-                    Route::get('/overview', [\App\Http\Controllers\Api\Merchant\V1\MerchantDashboardController::class, 'show'])->name('stores.overview');
-
-                    Route::get('/products', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'index'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':products.view')->name('stores.products.index');
-                    Route::get('/product-options', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'options'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':products.view')->name('stores.products.options');
-                    Route::post('/products', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'store'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':products.manage')->name('stores.products.store');
-                    Route::get('/products/{product}', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'show'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':products.view')->name('stores.products.show');
-                    Route::put('/products/{product}', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'update'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':products.manage')->name('stores.products.update');
-                    Route::put('/products/{product}/stock', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'updateStock'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':products.manage')->name('stores.products.stock');
-                    Route::delete('/products/{product}', [\App\Http\Controllers\Api\Merchant\V1\MerchantProductController::class, 'destroy'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':products.manage')->name('stores.products.destroy');
-
-                    Route::get('/staff', [\App\Http\Controllers\Api\Merchant\V1\MerchantStaffController::class, 'index'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':staff.manage')->name('stores.staff.index');
-                    Route::post('/staff', [\App\Http\Controllers\Api\Merchant\V1\MerchantStaffController::class, 'store'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':staff.manage')->name('stores.staff.store');
-                    Route::put('/staff/{user}', [\App\Http\Controllers\Api\Merchant\V1\MerchantStaffController::class, 'update'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':staff.manage')->name('stores.staff.update');
-                    Route::delete('/staff/{user}', [\App\Http\Controllers\Api\Merchant\V1\MerchantStaffController::class, 'destroy'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':staff.manage')->name('stores.staff.destroy');
-                    Route::get('/orders', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'index'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.view')->name('stores.orders.index');
-                    Route::get('/orders/{order}', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'show'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.view')->name('stores.orders.show');
-                    Route::get('/orders/{order}/print', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'print'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.view')->name('stores.orders.print');
-                    Route::patch('/orders/{order}/mark', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'mark'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.view')->name('stores.orders.mark');
-                    Route::post('/orders/{order}/accept', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'accept'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.manage')->name('stores.orders.accept');
-                    Route::post('/orders/{order}/reject', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'reject'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.manage')->name('stores.orders.reject');
-                    Route::post('/orders/{order}/prepare', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'prepare'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.manage')->name('stores.orders.prepare');
-                    Route::post('/orders/{order}/ship', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'ship'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.manage')->name('stores.orders.ship');
-                    Route::post('/orders/{order}/request-courier', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'requestCourier'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.manage')->middleware('throttle:20,1,api.merchant.orders.request-courier')->name('stores.orders.request-courier');
-                    Route::patch('/orders/{order}/status', [\App\Http\Controllers\Api\Merchant\V1\MerchantOrderController::class, 'updateStatus'])->middleware(\App\Http\Middleware\EnsureMerchantPermission::class.':orders.manage')->name('stores.orders.status');
+                    foreach (['overview', 'products', 'coupons', 'staff', 'orders'] as $module) {
+                        require base_path("routes/merchant_v1/{$module}.php");
+                    }
                 });
         });
     });

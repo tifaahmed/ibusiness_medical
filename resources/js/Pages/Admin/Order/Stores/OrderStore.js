@@ -87,6 +87,7 @@ export const useOrderStore = defineStore('order', {
         validationErrors: null,
         isLoading: false,
         orderCode: null,
+        promoDiscount: 0,
         debugLog: null,
         /* Receipts ride along with the save rather than going to their own
            endpoint: the files the admin has picked but not yet saved, and the
@@ -146,13 +147,15 @@ export const useOrderStore = defineStore('order', {
             const before = num(state.form.total_amount_before_discount);
             const after = num(state.form.total_amount);
             if (before === null || after === null) return null;
-            return Math.round((before - after) * 100) / 100;
+            /* A promo code's share of the gap is not the membership's. */
+            return Math.round((before - after - (Number(state.promoDiscount) || 0)) * 100) / 100;
         },
     },
 
     actions: {
         setOrder(order) {
             this.orderCode = order.order_code;
+            this.promoDiscount = Number(order.promo_discount) || 0;
             this.form = useForm({
                 customer_full_name: order.customer_full_name ?? '',
                 customer_phone: order.customer_phone ?? '',

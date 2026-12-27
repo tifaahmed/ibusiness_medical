@@ -10,6 +10,8 @@
     $money = fn ($v) => number_format((float) $v, 2).' EGP';
     $paid = $order->payment_status === \App\Enums\Order\PaymentStatusEnum::ACCEPTED;
     $name = fn ($line) => is_array($line->name) ? ($line->name['en'] ?? reset($line->name)) : $line->name;
+    $stores = $order->parts->mapWithKeys(fn ($p) => [$p->store_id => $p->storeLabel('en')]);
+    $couponStore = \App\Support\PromoCodes::storeOf($order->promo, 'en');
 @endphp
 <div style="max-width:600px;margin:0 auto;background:#fff;">
     <div style="background:#5B2C8F;padding:28px 24px;text-align:center;">
@@ -35,7 +37,7 @@
             </tr>
             @foreach ($order->products as $line)
                 <tr>
-                    <td style="padding:8px;border-bottom:1px solid #eee;">{{ $name($line) }}</td>
+                    <td style="padding:8px;border-bottom:1px solid #eee;">{{ $name($line) }}@if(! empty($stores[$line->store_id]))<br><small style="color:#666">{{ $stores[$line->store_id] }}</small>@endif</td>
                     <td align="center" style="padding:8px;border-bottom:1px solid #eee;">{{ $line->quantity }}</td>
                     <td align="right" style="padding:8px;border-bottom:1px solid #eee;">{{ $money($line->line_total) }}</td>
                 </tr>
@@ -45,6 +47,9 @@
             @endif
             @if ((float) $order->cod_fee > 0)
                 <tr><td colspan="2" style="padding:8px;">Cash on delivery fee</td><td align="right" style="padding:8px;">{{ $money($order->cod_fee) }}</td></tr>
+            @endif
+            @if ((float) $order->promo_discount > 0)
+                <tr><td colspan="2" style="padding:8px;">{{ $couponStore ? 'Store coupon — '.$couponStore['name'] : 'Promo code' }} ({{ $order->promo_code }})</td><td align="right" style="padding:8px;">−{{ $money($order->promo_discount) }}</td></tr>
             @endif
             <tr>
                 <td colspan="2" style="padding:10px 8px;font-weight:bold;border-top:2px solid #5B2C8F;">Total</td>

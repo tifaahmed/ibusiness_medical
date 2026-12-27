@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\Merchant\V1;
 
 use App\Enums\Order\OrderStatusEnum;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\OrderPart;
 use App\Models\Product;
 use App\Models\Store;
+use App\Support\PromoCodes;
 use Illuminate\Http\JsonResponse;
 
 class MerchantDashboardController extends Controller
@@ -31,12 +33,18 @@ class MerchantDashboardController extends Controller
                 'id' => $p->order_id,
                 'code' => $p->order->order_code,
                 'customerName' => $p->order->customer_full_name,
-                'total' => (float) $p->subtotal,
+                'total' => round((float) $p->subtotal - min((float) $p->subtotal, PromoCodes::storeDiscount($p->order, (int) $p->store_id)), 2),
                 'paymentStatus' => $p->payment_status,
                 'deliveryStatus' => $p->delivery_status,
                 'status' => $p->order_status,
                 'createdAt' => optional($p->order->created_at)->toISOString(),
             ])->values();
+
+        // Sales are net of the store's own coupons (the administration's codes are not charged to the store).
+        $sold = (clone $parts)->where('order_status', OrderStatusEnum::SUCCESS->value);
+        $coupons = (float) Order::query()->join('promo_codes', 'promo_codes.id', '=', 'orders.promo_code_id')
+            ->where('promo_codes.owner_store_id', $store->id)->whereIn('orders.id', (clone $sold)->select('order_id'))
+            ->sum('orders.promo_discount');
 
         $lowStockProducts = []; // No inventory/stock schema in audited backend.
 
@@ -44,7 +52,7 @@ class MerchantDashboardController extends Controller
             'data' => [
                 'orders' => $statusCounts,
                 'sales' => [
-                    'total' => (float) (clone $parts)->where('order_status', OrderStatusEnum::SUCCESS->value)->sum('subtotal'),
+                    'total' => round(max(0.0, (float) (clone $sold)->sum('subtotal') - $coupons), 2),
                     'currency' => 'EGP',
                 ],
                 'recentOrders' => $recentOrders,

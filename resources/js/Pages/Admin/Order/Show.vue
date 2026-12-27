@@ -1,5 +1,5 @@
 <template>
-  <OrderShowView :order="order" :abs-configured="absConfigured" :ship-parts="shipParts" :shipments="shipments" :invoice-all-url="invoiceAllUrl" />
+  <OrderShowView :order="order" :abs-configured="absConfigured" :ship-parts="shipParts" :parts="parts" :shipments="shipments" :invoice-all-url="invoiceAllUrl" />
 </template>
 
 <script setup>
@@ -14,6 +14,7 @@ defineProps({
      rather than offering one that can only fail. */
   shipments: { type: Array, default: () => [] },
   shipParts: { type: Array, default: () => [] },
+  parts: { type: Array, default: () => [] },
   invoiceAllUrl: { type: String, default: '' },
   absConfigured: {
     type: Boolean,

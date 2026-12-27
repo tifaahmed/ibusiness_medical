@@ -14,6 +14,8 @@
           <label v-if="!promo" class="field"><span>{{ l('count') }}</span><input v-model.number="form.count" type="number" min="1" max="500" class="box" /><small>{{ l('count_hint') }}</small></label>
           <label class="field"><span>{{ l('name') }}</span><input v-model="form.title" class="box" maxlength="190" /></label>
           <label class="field"><span>{{ l('note') }}</span><input v-model="form.note" class="box" maxlength="2000" /></label>
+          <StorePicker v-model="form.owner_store_id" :items="stores" :label="l('owner')" :empty-label="l('owner_platform')" :open-label="l('open_store')" :placeholder="l('search_items')" />
+          <p v-if="owned" class="col-span-full panel-note text-xs" data-testid="owner-note">{{ l('owner_hint') }}</p>
           <label class="field"><span>{{ l('sales_rep') }}</span>
             <select v-model="form.sales_id" class="box" data-testid="promo-sales"><option value="">{{ l('no_sales') }}</option><option v-for="s in sales" :key="s.value" :value="s.value">{{ s.label }}</option></select>
           </label>
@@ -23,7 +25,7 @@
         <section class="card-box">
           <h2 class="head">{{ l('s_discount') }}</h2>
           <label class="field"><span>{{ l('discount_type') }}</span>
-            <select v-model="form.discount_type" class="box"><option v-for="v in ['percent', 'fixed', 'free_shipping']" :key="v" :value="v">{{ l(`type_${v}`) }}</option></select>
+            <select v-model="form.discount_type" class="box"><option v-for="v in (owned ? ['percent', 'fixed'] : ['percent', 'fixed', 'free_shipping'])" :key="v" :value="v">{{ l(`type_${v}`) }}</option></select>
           </label>
           <label v-if="form.discount_type !== 'free_shipping'" class="field"><span>{{ l('value') }} {{ form.discount_type === 'percent' ? '%' : 'EGP' }}</span><input v-model="form.value" type="number" min="0" step="0.01" class="box" required /></label>
           <label v-if="form.discount_type !== 'fixed'" class="field"><span>{{ l('max_discount') }}</span><input v-model="form.max_discount" type="number" min="0" step="0.01" class="box" /></label>
@@ -32,7 +34,7 @@
 
         <section class="card-box">
           <h2 class="head">{{ l('s_where') }}</h2>
-          <div class="col-span-full flex flex-wrap gap-4">
+          <div v-if="!owned" class="col-span-full flex flex-wrap gap-4">
             <label v-for="c in contexts" :key="c" class="tick"><input v-model="form.contexts" type="checkbox" :value="c" :data-testid="`context-${c}`" /> {{ l(`context_${c}`) }}</label>
           </div>
           <div v-if="form.contexts.includes('products')" class="col-span-full space-y-2">
@@ -44,10 +46,10 @@
               </label>
             </div>
             <div v-if="scope === 'some'" class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <PickList v-model="form.product_ids" :items="products" :label="l('products')" :placeholder="l('search_items')" :selected-word="l('selected')" />
-              <PickList v-model="form.store_ids" :items="stores" :label="l('stores')" :placeholder="l('search_items')" :selected-word="l('selected')" />
-              <PickList v-model="form.product_type_ids" :items="productTypes" :label="l('product_types')" :placeholder="l('search_items')" :selected-word="l('selected')" />
-              <p class="col-span-full text-xs text-muted-foreground">{{ l('any_hint') }}</p>
+              <PickList v-model="form.product_ids" :items="ownedProducts" :label="l('products')" :placeholder="l('search_items')" :selected-word="l('selected')" />
+              <PickList v-if="!owned" v-model="form.store_ids" :items="stores" :label="l('stores')" :placeholder="l('search_items')" :selected-word="l('selected')" />
+              <PickList v-if="!owned" v-model="form.product_type_ids" :items="productTypes" :label="l('product_types')" :placeholder="l('search_items')" :selected-word="l('selected')" />
+              <p v-if="!owned" class="col-span-full text-xs text-muted-foreground">{{ l('any_hint') }}</p>
               <p v-if="nothingPicked" class="col-span-full panel-danger text-sm" data-testid="scope-empty">{{ l('scope_empty') }}</p>
             </div>
           </div>
@@ -98,10 +100,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { AppLayout, Breadcrumb } from '@/Pages/Admin/Layout/Layout.js';
 import PickList from './PickList.vue';
+import StorePicker from './StorePicker.vue';
 import { contexts, tx } from './labels.js';
 
 const props = defineProps({
@@ -119,6 +122,7 @@ const l = (key) => tx(t.value, key);
 const p = props.promo;
 const list = (key) => [...(p?.[key] || [])];
 const form = useForm({
+  owner_store_id: p?.owner_store_id ?? '',
   code: p?.code || '', sales_id: p?.sales_id ?? '', count: 1, title: p?.title || '', note: p?.note || '', is_active: p?.is_active ?? true,
   discount_type: p?.discount_type || 'percent', value: p?.value ?? '', max_discount: p?.max_discount ?? '', min_amount: p?.min_amount ?? '',
   contexts: p ? list('contexts') : ['products'], product_ids: list('product_ids'), store_ids: list('store_ids'), product_type_ids: list('product_type_ids'),
@@ -127,6 +131,18 @@ const form = useForm({
   starts_at: p?.starts_at || '', ends_at: p?.ends_at || '', usage_limit: p?.usage_limit ?? '', per_user_limit: p ? (p.per_user_limit ?? '') : 1,
   audience: p?.audience || 'all', first_purchase_only: p?.first_purchase_only ?? false,
   allow_with_points: p?.allow_with_points ?? true, allow_with_wallet: p?.allow_with_wallet ?? true, allow_with_referral: p?.allow_with_referral ?? true,
+});
+
+// A store's coupon works on that store's shop products only, and never on delivery.
+const owned = computed(() => form.owner_store_id !== '' && form.owner_store_id !== null);
+const ownedProducts = computed(() => (owned.value ? props.products.filter((x) => x.store_id === form.owner_store_id) : props.products));
+watch(() => form.owner_store_id, () => {
+  if (!owned.value) return;
+  form.contexts = ['products'];
+  form.store_ids = [];
+  form.product_type_ids = [];
+  form.product_ids = form.product_ids.filter((id) => ownedProducts.value.some((x) => x.id === id));
+  if (form.discount_type === 'free_shipping') form.discount_type = 'percent';
 });
 
 // «All products» is simply no restriction; «specific» must name at least one, or the code would silently cover everything.

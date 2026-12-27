@@ -41,6 +41,7 @@ class MerchantStaffController extends Controller
             'email' => ['required', 'email:rfc', 'max:255'],
             'name' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'regex:/^01[0-9]{9}$/'],
+            'username' => ['nullable', 'regex:'.\App\Support\MerchantLogin::USERNAME_RULE, \App\Support\MerchantLogin::hasUsernames() ? Rule::unique('users', 'username') : 'nullable'],
             'password' => ['nullable', 'string', 'min:6', 'max:255'],
             'role' => ['required', Rule::in(self::ROLES)],
             'permissions' => ['nullable', 'array'],
@@ -58,7 +59,7 @@ class MerchantStaffController extends Controller
         }
 
         $this->guarded('link', $store, $request, fn () => DB::transaction(function () use ($data, $email, $store, &$user, $request) {
-            $user ??= User::create(['name' => $data['name'], 'email' => $email, 'phone' => $data['phone'] ?? null, 'password' => Hash::make($data['password'])]);
+            $user ??= User::create(['name' => $data['name'], 'email' => $email, 'phone' => $data['phone'] ?? null, 'password' => Hash::make($data['password'])] + (\App\Support\MerchantLogin::hasUsernames() && ! empty($data['username']) ? ['username' => mb_strtolower($data['username'])] : []));
             if ($user->wasRecentlyCreated && $user->email_verified_at === null) {
                 $user->forceFill(['email_verified_at' => now()])->save();
             }

@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Promo codes (owner request 2026-12-01). Every rule lives HERE; clients send the typed code and draw the answer.
  *
+ *  - A STORE's coupon (`owner_store_id`, 2026-12-22) works on shop products only, cuts only that store's own lines
+ *    (all of them, or the ones it picked in `product_ids`) and never the delivery.
  *  - A code names WHERE it works: shop products, physical-card orders, a membership subscription, a relative's fee.
  *  - It takes a percent, a fixed sum, or the delivery off — never the cash-on-delivery fee. The discount comes off first;
  *    loyalty points and the wallet (when the buyer presses for them) pay what is left.
@@ -98,6 +100,15 @@ final class PromoCodes
         }
         if (! in_array($basket->context, (array) $promo->contexts, true)) {
             return $no('wrong_context');
+        }
+        // A store's coupon never reaches anything but its own products, whatever else is written on the row.
+        if ($promo->owner_store_id !== null) {
+            if ($basket->context !== self::CONTEXT_PRODUCTS) {
+                return $no('wrong_context');
+            }
+            if ($promo->discount_type === PromoCode::TYPE_FREE_SHIPPING) {
+                return $no('not_applicable');
+            }
         }
         if (filled($promo->channels) && ! in_array($basket->channel, $promo->channels, true)) {
             return $no('wrong_channel');
@@ -350,6 +361,8 @@ final class PromoCodes
             'shipping_discount' => $result->shippingDiscount,
             'min_amount' => $result->promo?->min_amount !== null ? (float) $result->promo->min_amount : ($result->context['min_amount'] ?? null),
             'max_discount' => $result->promo?->max_discount !== null ? (float) $result->promo->max_discount : null,
+            /* The store the code belongs to (a store's own coupon), so the buyer is told whose it is — refused or not. */
+            'coupon_store' => self::storeOf($result->promo),
         ] + $result->context;
 
         if ($basket !== null) {
@@ -400,8 +413,44 @@ final class PromoCodes
         return PromoRedemption::query()->where('promo_redemptions.promo_code_id', $promo->id)->completed();
     }
 
+    /**
+     * What a store's OWN coupon took off this order: the whole promo discount when the code is that store's, else 0 (the
+     * administration's codes are not charged to a store).
+     */
+    public static function storeDiscount(Order $order, int $storeId): float
+    {
+        if ($order->promo_code_id === null || (float) $order->promo_discount <= 0) {
+            return 0.0;
+        }
+
+        $owner = PromoCode::withTrashed()->whereKey($order->promo_code_id)->value('owner_store_id');
+
+        return $owner !== null && (int) $owner === $storeId ? (float) $order->promo_discount : 0.0;
+    }
+
+    /** Whose coupon it is: {id, name} in the request's language; null for the administration's own codes. */
+    public static function storeOf(?PromoCode $promo, ?string $locale = null): ?array
+    {
+        if ($promo === null || $promo->owner_store_id === null) {
+            return null;
+        }
+
+        $titles = (array) $promo->ownerStore?->getTranslations('title');
+        $locale ??= app()->getLocale();
+
+        return [
+            'id' => (int) $promo->owner_store_id,
+            'name' => (string) (($titles[$locale] ?? null) ?: ($titles['ar'] ?? null) ?: ($titles['en'] ?? null) ?: ''),
+        ];
+    }
+
     private static function lineAllowed(PromoCode $promo, array $line): bool
     {
+        if ($promo->owner_store_id !== null) {
+            return (int) ($line['store_id'] ?? 0) === $promo->owner_store_id
+                && (blank($promo->product_ids) || in_array((int) ($line['product_id'] ?? 0), array_map('intval', $promo->product_ids), true));
+        }
+
         // With several restrictions set, a line matching ANY of them is covered.
         $filters = array_filter(['product_id' => $promo->product_ids, 'store_id' => $promo->store_ids, 'product_type_id' => $promo->product_type_ids], 'filled');
 

@@ -16,6 +16,12 @@
             <Link :href="route('admin.promo-codes.edit', promo.id)" class="h-9 inline-flex items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{{ l('edit') }}</Link>
             <button type="button" class="h-9 min-w-[5rem] rounded-md border border-border px-3 text-sm value-negative" @click="remove">{{ l('delete') }}</button>
           </div>
+          <p v-if="promo.owner" class="flex flex-wrap items-center gap-2 text-sm" data-testid="promo-owner-line">
+            <img v-if="promo.owner.image" :src="promo.owner.image" alt="" class="size-8 rounded object-cover" />
+            <span>{{ l('store_coupon') }}: <b>{{ promo.owner.name }}</b></span>
+            <Link :href="route('admin.store.edit', promo.owner.id)" class="text-foreground underline">{{ l('open_store') }}</Link>
+            <span v-if="promo.locked" class="chip chip-negative">{{ l('locked') }}</span>
+          </p>
           <p v-if="promo.title" class="text-sm">{{ promo.title }}</p>
           <p v-if="promo.note" class="panel-note text-sm">{{ promo.note }}</p>
           <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
